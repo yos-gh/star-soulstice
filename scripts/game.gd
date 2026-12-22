@@ -633,7 +633,7 @@ func _physics_process(_delta: float) -> void:
 			if title_sel == 0 and ds != 0 and Stages.count() > 1:
 				start_stage = posmod(start_stage - 1 + ds, Stages.count()) + 1
 				sfx.play("cursor")
-			if Input.is_action_just_pressed("confirm") and state_t > 0.3:
+			if Controls.just_pressed("confirm") and state_t > 0.3:
 				if title_sel == 1:
 					_enter_viewer()
 				else:
@@ -651,7 +651,7 @@ func _physics_process(_delta: float) -> void:
 				hi_score = maxi(hi_score, score)
 				if int(state_t * 20.0) % 2 == 0:
 					sfx.play("item")
-			if state_t > 9.0 and (Input.is_action_just_pressed("confirm") or autoplay):
+			if state_t > 9.0 and (Controls.just_pressed("confirm") or autoplay):
 				score += bonus
 				bonus = 0
 				hi_score = maxi(hi_score, score)
@@ -664,7 +664,7 @@ func _physics_process(_delta: float) -> void:
 					_enter_title()
 		State.GAME_OVER:
 			_tick_play(dt)
-			if state_t > 2.0 and (Input.is_action_just_pressed("confirm") or state_t > 6.0):
+			if state_t > 2.0 and (Controls.just_pressed("confirm") or state_t > 6.0):
 				if quit_on_clear:
 					get_tree().quit()
 				_enter_title()
@@ -731,7 +731,7 @@ func _tick_play(dt: float) -> void:
 		move = Input.get_vector("left", "right", "up", "down")
 		tap = Input.is_action_just_pressed("shot")
 		hold = Input.is_action_pressed("shot")
-		side = Input.is_action_just_pressed("side")
+		side = Controls.just_pressed("side")
 	if state != State.PLAY:
 		tap = false
 		hold = false

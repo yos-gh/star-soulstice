@@ -18,7 +18,7 @@ that destroyed things leave behind, and release it as homing lasers with the Spe
 | Spear + homing lasers | `X` / `Enter` / `/` | B / Circle |
 | Pause | `Esc` / `P` | Start |
 | Return to title from pause | `Q` | Back |
-| Fullscreen | `F11` | — |
+| Fullscreen | `Alt` + `Enter` | — |
 | Switch color palette | `F2` | — |
 
 On the title screen, choose GAME START or VIEWER with up / down. On GAME START, left / right

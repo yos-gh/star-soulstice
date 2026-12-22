@@ -431,7 +431,7 @@ func _drive_player(dt: float) -> void:
 		return
 	if fly:
 		var move := Input.get_vector("left", "right", "up", "down")
-		p.tick(dt, move, Input.is_action_just_pressed("shot"), Input.is_action_pressed("shot"), Input.is_action_just_pressed("side"))
+		p.tick(dt, move, Input.is_action_just_pressed("shot"), Input.is_action_pressed("shot"), Controls.just_pressed("side"))
 	elif bot_on:
 		var b := game.bot.think()
 		p.tick(dt, b[0], b[1], b[2], b[3])
@@ -610,7 +610,7 @@ func _keys(dt: float) -> void:
 			game.sfx.play("cursor")
 			_begin()
 			return
-	if Input.is_action_just_pressed("confirm") and not Input.is_action_just_pressed("pause"):
+	if Controls.just_pressed("confirm") and not Input.is_action_just_pressed("pause"):
 		_restart_keep_camera()
 		return
 	if Input.is_action_just_pressed("v_kill"):

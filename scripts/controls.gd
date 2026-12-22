@@ -26,9 +26,6 @@ static func setup() -> void:
 	_bind("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [])
 	_bind("confirm", [KEY_SPACE, KEY_Z, KEY_ENTER, KEY_PERIOD], [JOY_BUTTON_A, JOY_BUTTON_START], [])
 	_bind("back", [KEY_Q], [JOY_BUTTON_BACK], [])
-	# the engine's own fullscreen switch (Godot 4.8, see Window): F11 in place of
-	# its default Alt + Enter, which would also press "side" and "confirm"
-	_bind("ui_toggle_fullscreen", [KEY_F11], [], [])
 	_bind("palette", [KEY_F2], [], [])
 	# viewer (see Viewer); arrows, confirm, pause and back are shared
 	_bind("v_prev", [], [JOY_BUTTON_LEFT_SHOULDER], [])
@@ -73,6 +70,12 @@ static func _bind(action: String, keys: Array, buttons: Array, axes: Array) -> v
 		ev.axis = a[0]
 		ev.axis_value = a[1]
 		InputMap.action_add_event(action, ev)
+
+
+## Whether "side" or "confirm" was pressed this frame, but not by the Enter of
+## Alt + Enter: that is the engine's own fullscreen switch (Godot 4.8).
+static func just_pressed(action: String) -> bool:
+	return Input.is_action_just_pressed(action) and not Input.is_action_just_pressed("ui_toggle_fullscreen")
 
 
 ## Call from _input: remembers whether the keyboard or a pad was used last.
