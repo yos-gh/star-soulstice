@@ -21,7 +21,7 @@ const SETS := {
 		"sat": 1.05, "con": 1.0, "shadow": Color(0.0, 0.0, 0.02), "mid": Color(0.5, 0.5, 0.52), "high": Color(1.0, 1.0, 0.98),
 		"neb": [Color(0.008, 0.01, 0.025), Color(0.12, 0.05, 0.22), Color(0.03, 0.12, 0.22), Color(0.22, 0.06, 0.12)], "neb_b": 0.8,
 		"planet": [Color(0.2, 0.3, 0.34), Color(0.1, 0.17, 0.22), Color(0.34, 0.29, 0.22), Color(0.3, 0.65, 0.9)], "ring": Color(0.32, 0.36, 0.42),
-		"giant": [Color(0.14, 0.13, 0.23), Color(0.31, 0.27, 0.38), Color(0.6, 0.5, 0.46), Color(0.6, 0.42, 0.4), Color(0.5, 0.55, 0.9)],
+		"giant": [Color(0.2, 0.16, 0.13), Color(0.36, 0.28, 0.21), Color(0.58, 0.51, 0.41), Color(0.5, 0.3, 0.2), Color(0.62, 0.62, 0.6)],
 		"g_tint": Color(1.0, 1.0, 1.0), "g_dim": 0.72, "g_desat": 0.3, "g_con": 0.7, "t_desat": 0.08, "g_haze": Color(0.03, 0.045, 0.07), "g_haze_amt": 0.25,
 		"sky": [Color(0.07, 0.06, 0.11), Color(0.3, 0.28, 0.36), Color(0.1, 0.09, 0.14), Color(0.045, 0.05, 0.06), Color(0.28, 0.5, 0.36)], "sky_desat": 0.25,
 	},
@@ -92,7 +92,7 @@ static func apply(game: Game, name: String) -> void:
 		t.nebula_mat.set_shader_parameter("neb_a", neb[1])
 		t.nebula_mat.set_shader_parameter("neb_b", neb[2])
 		t.nebula_mat.set_shader_parameter("neb_c", neb[3])
-		t.nebula_mat.set_shader_parameter("brightness", p["neb_b"])
+		t.nebula_mat.set_shader_parameter("brightness", float(p["neb_b"]) * float((t.config.get("nebula", {}) as Dictionary).get("dim", 1.0)))
 	# warp space (stage 5's last boss): the nebula's colours, brightened
 	if t.warp_mat != null:
 		const WB := 2.0
@@ -111,7 +111,7 @@ static func apply(game: Game, name: String) -> void:
 		t.planet_mat.set_shader_parameter("rim_col", (pl[3] as Color) * 0.6)
 	if t.ring_mat != null:
 		t.ring_mat.set_shader_parameter("ring_col", p["ring"])
-	# stage 1's gas giant, and the haze its orbit's structures sink into
+	# stage 1's gas giant, and the dark its orbit's structures sink into
 	var gg: Array = p["giant"]
 	if t.giant_mat != null:
 		t.giant_mat.set_shader_parameter("deep", gg[0])
@@ -120,12 +120,10 @@ static func apply(game: Game, name: String) -> void:
 		t.giant_mat.set_shader_parameter("storm", gg[3])
 		t.giant_mat.set_shader_parameter("rim_col", gg[4])
 		t.air_mat.set_shader_parameter("rim_col", gg[4])
-	var orbit_haze := (gg[0] as Color).lerp(gg[1], 0.35)
+	var orbit_haze := (p["bg"] as Color).lightened(0.02)  # into the dark of space
 	for om: ShaderMaterial in [OrbitModels.material(), OrbitModels.glow_material()]:
 		om.set_shader_parameter("haze", orbit_haze)
 	OrbitModels.material().set_shader_parameter("desat", p["sky_desat"])
-	for V: Dictionary in t.veils:
-		(V["mat"] as ShaderMaterial).set_shader_parameter("col", (gg[1] as Color).lerp(gg[4], 0.2).darkened(0.35))
 	# stage 4's planet below and its cloud banks (the haze is shared, so the
 	# deep banks melt into the sky behind them)
 	var sk: Array = p["sky"]

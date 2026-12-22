@@ -1151,11 +1151,11 @@ func _player_hit() -> void:
 	shots.homing.clear()
 
 
-func on_tile_broken(at: Vector3, world: Vector3, t: int, star: bool) -> void:
+func on_tile_broken(at: Vector3, world: Vector3, t: int, star: bool, theme := "") -> void:
 	tiles_broken += 1
 	add_score(Island.TILE_SCORE[t], true)
 	items.burst_energy(at, Island.TILE_ENERGY[t], 3.0)
-	tile_break_fx(world, t)
+	tile_break_fx(world, t, theme)
 	sfx.play("tile_break")
 	if star:
 		items.spawn(at, Items.STAR, 1.0, Vector3(0, 0, -2.0))
@@ -1163,8 +1163,8 @@ func on_tile_broken(at: Vector3, world: Vector3, t: int, star: bool) -> void:
 
 
 ## Shards, smoke and a flash where tile type t broke (world = its position).
-func tile_break_fx(world: Vector3, t: int) -> void:
-	var c: Color = GroundModels.TILE_COL[t]
+func tile_break_fx(world: Vector3, t: int, theme := "") -> void:
+	var c: Color = GroundModels.tile_col(t, theme)
 	for k in 4 + t * 2:
 		fx._debris(world + Vector3(randf_range(-0.7, 0.7), 0.4, randf_range(-0.7, 0.7)), Vector3(randf_range(-3, 3), randf_range(2, 4), randf_range(-3, 3)), 0.18, c)
 	fx.puff(world + Vector3(0, 0.4, 0), Vector3(0, 0, scroll_speed * 0.5), 0.8, 1.8, 0.35, Fx.SMOKE)

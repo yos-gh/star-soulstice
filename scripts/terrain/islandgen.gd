@@ -69,18 +69,18 @@ const ORE := Color(0.5, 0.35, 0.95)
 
 ## Paint jobs: the colours above -> what a stage uses instead
 ## (StageDef.ground_theme). "" = as they are.
-##   orbital  stage 1: sunlit light steel with a violet cast, brass trim,
-##            green lights; nothing near black, the empty sockets a shade
-##            of the deck
+##   orbital  stage 1: worn titanium, a neutral grey of middling
+##            darkness, a thin ochre trim, olive-green lights. No blue: that
+##            is left to the ship and the enemy's shells
 const THEMES := {
 	"": {},
 	"orbital": {
-		HULL_A: Color(0.47, 0.485, 0.545), HULL_B: Color(0.415, 0.43, 0.495), HULL_C: Color(0.55, 0.56, 0.61),
-		SEAM: Color(0.29, 0.3, 0.37), SIDE: Color(0.35, 0.36, 0.43), UNDER: Color(0.27, 0.275, 0.35),
-		TRIM: Color(0.68, 0.59, 0.4), RIM: Color(0.56, 0.565, 0.62), PIPE: Color(0.6, 0.6, 0.64),
-		SOCKET: Color(0.33, 0.335, 0.41), CHANNEL: Color(0.25, 0.26, 0.34),
-		CONDUIT: Color(0.27, 0.56, 0.42), CYAN: Color(0.55, 0.9, 0.55), CORE: Color(0.34, 0.58, 0.44),
-		ROCK: Color(0.43, 0.4, 0.43), ROCK_L: Color(0.52, 0.485, 0.5), ROCK_S: Color(0.34, 0.32, 0.36), ROCK_D: Color(0.27, 0.255, 0.3),
+		HULL_A: Color(0.378, 0.395, 0.381), HULL_B: Color(0.34, 0.355, 0.341), HULL_C: Color(0.444, 0.46, 0.436),
+		SEAM: Color(0.236, 0.245, 0.241), SIDE: Color(0.283, 0.295, 0.291), UNDER: Color(0.208, 0.218, 0.216),
+		TRIM: Color(0.56, 0.5, 0.34), RIM: Color(0.444, 0.46, 0.441), PIPE: Color(0.473, 0.49, 0.466),
+		SOCKET: Color(0.269, 0.28, 0.271), CHANNEL: Color(0.189, 0.2, 0.201),
+		CONDUIT: Color(0.36, 0.52, 0.28), CYAN: Color(0.6, 0.75, 0.4), CORE: Color(0.37, 0.49, 0.29),
+		ROCK: Color(0.34, 0.345, 0.341), ROCK_L: Color(0.406, 0.415, 0.406), ROCK_S: Color(0.274, 0.28, 0.281), ROCK_D: Color(0.217, 0.22, 0.221),
 	},
 }
 
@@ -226,7 +226,7 @@ static func make(seed: int, kind: String, w: int, h: int, turret_count: int, the
 		_structure(v, info)
 	v.recolor(THEMES[theme])
 	var mesh := v.mesh(R, Vector3(0, dd, 0), true)
-	return {"w": w, "h": h, "kind": kind, "types": types, "hidden": hidden, "mesh": mesh, "turrets": tcells, "lift": R if kind == "cargo" else 0.0}
+	return {"w": w, "h": h, "kind": kind, "types": types, "hidden": hidden, "mesh": mesh, "turrets": tcells, "lift": R if kind == "cargo" else 0.0, "theme": theme}
 
 
 ## 0 = empty, 1 = rim/margin, 2 = deck cell.

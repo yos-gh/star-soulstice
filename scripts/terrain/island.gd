@@ -15,6 +15,7 @@ const TILE_TOP := [0.0, 0.125, 0.25]  # above the deck (tiles sit in sockets)
 var game: Game
 var w := 0
 var h := 0
+var theme := ""  # its paint (IslandGen.THEMES)
 var types := PackedInt32Array()  # -1 = no tile
 var hp := PackedFloat32Array()
 var hidden := PackedByteArray()
@@ -28,6 +29,7 @@ func setup(g: Game, lay: Dictionary) -> void:
 	game = g
 	w = lay["w"]
 	h = lay["h"]
+	theme = lay.get("theme", "")
 	types = (lay["types"] as PackedInt32Array).duplicate()
 	hidden = lay["hidden"]
 	hp.resize(w * h)
@@ -48,7 +50,7 @@ func setup(g: Game, lay: Dictionary) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = Vox.get_mesh("tile%d" % k)
+		mm.mesh = Vox.get_mesh(GroundModels.tile_name(k, theme))
 		mm.instance_count = counts[k]
 		mm.visible_instance_count = counts[k]
 		var mi := MultiMeshInstance3D.new()
@@ -110,7 +112,7 @@ func _destroy(idx: int) -> void:
 	types[idx] = -1
 	alive_tiles -= 1
 	_drop_slot(t, idx)
-	game.on_tile_broken(at, world, t, hidden[idx] == 1)
+	game.on_tile_broken(at, world, t, hidden[idx] == 1, theme)
 
 
 
@@ -120,7 +122,7 @@ func crush(idx: int) -> void:
 	types[idx] = -1
 	alive_tiles -= 1
 	_drop_slot(t, idx)
-	game.tile_break_fx(position + cell_center(idx % w, idx / w), t)
+	game.tile_break_fx(position + cell_center(idx % w, idx / w), t, theme)
 
 ## Removes a tile from its MultiMesh by moving the last visible slot into
 ## its place and shrinking the visible count.

@@ -4,7 +4,8 @@ extends Node3D
 ## and a deep layer of colossal structures (blurred by depth of field).
 ## Perspective gives the parallax for free. Built from a stage's `backdrop`
 ## dictionary (every entry optional):
-##   nebula  {y, size}                              shaders/space.gdshader
+##   nebula  {y, size, dim}  shaders/space.gdshader; dim = a share of the
+##           palette's brightness (1)
 ##   planet  {x, y, screen_y, radius, rotation, ring}  ring = ring plane size (0 = none)
 ##   stars   [[height, count, size], ...]
 ##   deep    {y, meshes: [model names], count}       far-below blocks, cycling
@@ -49,19 +50,18 @@ extends Node3D
 ##           trails behind their heads), faster and longer as w grows,
 ##           while the ordinary stars fade out. Each area eases w toward
 ##           its `to` (an area started at once takes its `from`).
-##   giant   {radius, y, at: {area: [screen x, screen y]}, light: {area:
-##           Vector3}, ease}  a gas giant right below (stage 1),
+##   giant   {radius, y, at: {area: [screen x, screen y]}, from: {area:
+##           [x, y]}, light: {area: Vector3}, ease}  a gas giant right below (stage 1),
 ##           shaders/giant.gdshader: a sphere whose centre lies at height y
 ##           under that point of the 960 x 720 screen. Its cloud bands run
 ##           past with the scroll (as fast as something at that depth
 ##           would), and from area to area it glides to its next place
 ##           (`ease` = about how many seconds that takes) while the light
-##           comes round to the area's, so its edge sweeps over the screen
+##           comes round to the area's, so its edge sweeps over the screen;
+##           `at` may lie off the screen (open space). An area with a
+##           `from` brings it in from there, if it is out of sight
 ##   strata  [layers of structures and debris streaming past, each at its
 ##           own depth and in its own areas]: see Strata
-##   veils   [[height, amount, grain, rate], ...]  sheets of drifting dust
-##           between the layers (shaders/veil.gdshader), running at `rate`
-##           times the scroll
 ##   dust    [[height, count, width, length, rate, light], ...]  specks
 ##           rushing past (shaders/streak.gdshader), `rate` times as fast as
 ##           the scroll, drawn out to `length` units at the normal scroll
@@ -120,7 +120,6 @@ var giant_light := Vector3.UP
 var giant_light_to := Vector3.UP
 var giant_flow := 0.0
 var strata: Strata
-var veils: Array = []  # {mat, rate, off}
 var dust: Array = []  # {mm, pos: PackedVector3Array, rect: Rect2, width, len, rate}
 var clock := 0.0  # seconds the scenery has run
 var lamp_run := 0.0  # how far the guide lights have run
@@ -161,7 +160,6 @@ func use(cfg: Dictionary) -> void:
 	air_mat = null
 	giant_flow = 0.0
 	strata = null
-	veils.clear()
 	dust.clear()
 	level = 0.0
 	level_to = 0.0
@@ -301,8 +299,6 @@ func build(cfg: Dictionary) -> void:
 		strata.game = game
 		add_child(strata)
 		strata.build(cfg["strata"])
-	for vc: Array in cfg.get("veils", []):
-		_build_veil(vc)
 	for dc: Array in cfg.get("dust", []):
 		_build_dust(dc)
 	if cfg.has("globe"):
@@ -392,12 +388,25 @@ func _giant_area(a: String, now: bool) -> void:
 	var at: Dictionary = giant_cfg.get("at", {})
 	if at.has(a):
 		giant_to = Vector2(at[a][0], at[a][1])
+	var from: Dictionary = giant_cfg.get("from", {})
 	giant_light_to = ((giant_cfg.get("light", {}) as Dictionary).get(a, giant_light_to) as Vector3).normalized()
+	if from.has(a) and not now and not _giant_seen():
+		giant_at = Vector2(from[a][0], from[a][1])
+		giant_vel = Vector2.ZERO
+		giant_light = giant_light_to
 	if now:
 		giant_at = giant_to
 		giant_vel = Vector2.ZERO
 		giant_light = giant_light_to
 		_giant_view(0.0, 0.0)
+
+
+## Whether any of the giant can be on the screen (generously).
+func _giant_seen() -> bool:
+	var r: float = giant_cfg.get("radius", 90.0)
+	var off := (giant_at - giant_at.clamp(Vector2.ZERO, Vector2(960, 720))).length()
+	var px := r * AIR / game.cam_pos.distance_to(giant.position) / tan(deg_to_rad(Game.CAM_FOV * 0.5)) * 360.0
+	return off < px * 1.4
 
 
 ## The giant after `dt` of the scroll at `speed`: it glides toward its place
@@ -427,27 +436,6 @@ func _giant_view(dt: float, speed: float) -> void:
 	giant_mat.set_shader_parameter("t", clock)
 	giant_mat.set_shader_parameter("light", giant_light)
 	air_mat.set_shader_parameter("light", giant_light)
-
-
-func _build_veil(vc: Array) -> void:
-	var y: float = vc[0]
-	var a := game.from_plane(Vector3(0, 0, game.field_top - 3.0), y)
-	var b := game.from_plane(Vector3(0, 0, game.field_bottom + 3.0), y)
-	var hw := absf(game.from_plane(Vector3(game.hw_top + 3.0, 0, game.field_top), y).x)
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(hw * 2.0, b.z - a.z)
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/veil.gdshader")
-	mat.render_priority = -4
-	mat.set_shader_parameter("amount", float(vc[1]))
-	mat.set_shader_parameter("grain", float(vc[2]))
-	pm.material = mat
-	var m := MeshInstance3D.new()
-	m.mesh = pm
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.position = Vector3(0, y, (a.z + b.z) * 0.5)
-	add_child(m)
-	veils.append({"mat": mat, "rate": float(vc[3]), "off": 0.0})
 
 
 func _build_dust(dc: Array) -> void:
@@ -482,16 +470,13 @@ func _build_dust(dc: Array) -> void:
 	dust.append({"mm": mm, "pos": pos, "rect": rect, "width": float(dc[2]), "len": float(dc[3]), "rate": float(dc[4])})
 
 
-## Ice dust: pale violet, grey and sand, never a bullet's colour.
-const DUST_TINTS := [Color(0.8, 0.8, 0.95), Color(0.75, 0.7, 0.92), Color(0.85, 0.82, 0.8)]
+## Ice dust: greys, never a bullet's colour.
+const DUST_TINTS := [Color(0.85, 0.85, 0.85), Color(0.8, 0.78, 0.74), Color(0.76, 0.78, 0.82)]
 
 
-## The veils and the dust after `dt` of the scroll at `speed`: the faster
+## The dust after `dt` of the scroll at `speed`: the faster
 ## it goes the longer the specks are drawn out.
 func _dust_view(dt: float, speed: float) -> void:
-	for V: Dictionary in veils:
-		V["off"] = float(V["off"]) + speed * dt * float(V["rate"])
-		(V["mat"] as ShaderMaterial).set_shader_parameter("off", V["off"])
 	for L: Dictionary in dust:
 		var mm: MultiMesh = L["mm"]
 		var pos: PackedVector3Array = L["pos"]

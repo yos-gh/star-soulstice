@@ -6,22 +6,22 @@ extends Models
 ## so they are built for their silhouette and their depth: stacked decks at
 ## very different heights (the perspective slides the tall parts over the
 ## low ones as they pass), lit windows down the sides. They use their own
-## materials: pale steel sinking into the haze with depth
+## materials: grey steel sinking into the dark with depth
 ## (cloud.gdshader), and lamps that run and blink (orbit_glow.gdshader).
 
 const NAMES := ["orbit_rail", "orbit_deck_a", "orbit_deck_b", "orbit_dock", "orbit_wheel", "orbit_wreck_a", "orbit_wreck_b", "orbit_ice_a", "orbit_ice_b", "orbit_ice_c"]
 
-const PLATE := Color(0.5, 0.51, 0.58)
-const PLATE_L := Color(0.6, 0.6, 0.66)
-const PLATE_D := Color(0.4, 0.41, 0.49)
-const SHADE := Color(0.3, 0.31, 0.39)
-const PIT := Color(0.22, 0.23, 0.31)
-const BRASS := Color(0.56, 0.5, 0.42)
-const ICE := Color(0.56, 0.58, 0.68)
-const ICE_D := Color(0.42, 0.42, 0.52)
+const PLATE := Color(0.46, 0.46, 0.45)
+const PLATE_L := Color(0.55, 0.545, 0.53)
+const PLATE_D := Color(0.36, 0.36, 0.36)
+const SHADE := Color(0.26, 0.26, 0.26)
+const PIT := Color(0.17, 0.17, 0.17)
+const BRASS := Color(0.48, 0.42, 0.32)
+const ICE := Color(0.5, 0.5, 0.49)
+const ICE_D := Color(0.36, 0.36, 0.36)
 # lamps: alpha is the kind (see orbit_glow.gdshader)
-const WINDOW := Color(0.72, 0.78, 0.5)
-const GUIDE := Color(0.55, 0.85, 0.55, 0.5)
+const WINDOW := Color(0.74, 0.74, 0.52)
+const GUIDE := Color(0.48, 0.66, 0.4, 0.5)
 const BEACON := Color(0.75, 0.55, 1.0, 0.25)
 
 static var _mat: ShaderMaterial
@@ -35,7 +35,7 @@ static func material() -> ShaderMaterial:
 		_mat.set_shader_parameter("near_y", -6.0)
 		_mat.set_shader_parameter("far_y", -56.0)
 		_mat.set_shader_parameter("haze_max", 0.8)
-		_mat.set_shader_parameter("dim", 0.36)
+		_mat.set_shader_parameter("dim", 0.44)
 	return _mat
 
 

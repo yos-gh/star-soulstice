@@ -45,33 +45,33 @@ func _init() -> void:
 	}
 	ground_theme = "orbital"
 	backdrop = {
-		"nebula": {"y": -240.0, "size": 760.0},
-		"stars": [[-205.0, 420, 0.75], [-225.0, 260, 1.1]],
-		# in low orbit of a gas giant: its edge crosses the screen at first,
-		# it fills the view under Lazaro, and the boss waits on its night side
+		# mostly the black of space: the nebula is only a breath of colour
+		"nebula": {"y": -240.0, "size": 760.0, "dim": 0.4},
+		"stars": [[-55.0, 70, 0.2], [-120.0, 200, 0.42], [-205.0, 420, 0.75]],
+		# a gas giant to one side in the debris belt; it falls behind over
+		# the hull, Lazaro comes in open space, and its night side rises as a
+		# crescent beyond the boss
 		"giant": {
-			"radius": 92.0, "y": -152.0, "ease": 16.0,
-			"at": {"debris": [130.0, 560.0], "hull": [250.0, 250.0], "open": [560.0, 470.0], "core": [760.0, 260.0], "boss": [690.0, 620.0]},
-			"light": {"debris": Vector3(0.5, 0.75, -0.35), "hull": Vector3(0.3, 0.9, 0.1), "open": Vector3(-0.35, 0.85, -0.3), "core": Vector3(-0.8, 0.45, -0.4), "boss": Vector3(-0.8, -0.05, -0.6)},
+			"radius": 57.0, "y": -152.0, "ease": 16.0,
+			"at": {"debris": [70.0, 510.0], "hull": [-260.0, 1080.0], "open": [-300.0, 1200.0], "core": [-300.0, 1200.0], "boss": [830.0, 170.0]},
+			"from": {"boss": [1250.0, -420.0]},
+			"light": {"debris": Vector3(0.5, 0.75, -0.35), "hull": Vector3(0.5, 0.75, -0.35), "boss": Vector3(-0.72, -0.62, 0.42)},
 		},
+		# few and far between, each a sight of its own, black space between
 		"strata": [
 			# the debris belt: ice and wreckage, near to far
-			{"y": [-13.0, -20.0], "meshes": ["orbit_ice_a", "orbit_ice_b", "orbit_wreck_a"], "gap": [2.0, 7.0], "loose": true, "x": [-1.0, 1.0], "scale": [0.5, 1.0], "tumble": 0.5, "areas": ["debris"]},
-			{"y": [-24.0, -48.0], "meshes": ["orbit_ice_a", "orbit_ice_b", "orbit_ice_c", "orbit_wreck_a", "orbit_wreck_b"], "gap": [1.0, 4.0], "loose": true, "x": [-1.1, 1.1], "scale": [0.8, 1.8], "tumble": 0.4, "areas": ["debris"]},
-			{"y": [-14.0, -40.0], "meshes": ["orbit_ice_a", "orbit_ice_c", "orbit_wreck_b"], "gap": [6.0, 18.0], "loose": true, "x": [-1.1, 1.1], "scale": [0.6, 1.3], "tumble": 0.4, "areas": ["open", "boss"]},
-			# the fortress under the hull: rails, then its lower decks
-			{"y": [-15.0, -15.0], "meshes": ["orbit_rail"], "gap": [0.0, 0.0], "x": -15.0, "areas": ["hull", "core"]},
-			{"y": [-24.0, -24.0], "meshes": ["orbit_rail"], "gap": [0.0, 0.0], "x": 21.0, "areas": ["hull", "core", "open"]},
-			{"y": [-30.0, -36.0], "meshes": ["orbit_deck_a", "orbit_deck_b", "orbit_dock"], "gap": [4.0, 14.0], "x": [-0.95, -0.35], "quarter": true, "areas": ["hull", "core"]},
-			{"y": [-30.0, -36.0], "meshes": ["orbit_deck_a", "orbit_deck_b", "orbit_dock"], "gap": [8.0, 20.0], "x": [-1.0, -0.75], "quarter": true, "areas": ["boss"]},
-			{"y": [-42.0, -50.0], "meshes": ["orbit_deck_b", "orbit_dock", "orbit_deck_a"], "gap": [6.0, 18.0], "x": [0.3, 0.95], "quarter": true, "areas": ["hull", "core"]},
-			# habitat wheels in the open, clear of the decks
-			{"y": [-32.0, -44.0], "meshes": ["orbit_wheel"], "gap": [18.0, 34.0], "x": [-0.7, 0.3], "scale": [0.8, 1.15], "turn": 0.35, "tilt": 0.35, "areas": ["open"]},
-			{"y": [-32.0, -44.0], "meshes": ["orbit_wheel"], "gap": [18.0, 34.0], "x": [0.6, 0.95], "scale": [0.8, 1.0], "turn": -0.35, "tilt": 0.35, "areas": ["boss"]},
+			{"y": [-13.0, -20.0], "meshes": ["orbit_ice_a", "orbit_ice_b", "orbit_wreck_a"], "gap": [12.0, 26.0], "loose": true, "x": [-1.0, 1.0], "scale": [0.5, 1.0], "tumble": 0.5, "areas": ["debris"]},
+			{"y": [-24.0, -44.0], "meshes": ["orbit_ice_a", "orbit_ice_b", "orbit_ice_c", "orbit_wreck_a", "orbit_wreck_b"], "gap": [5.0, 13.0], "loose": true, "x": [-1.1, 1.1], "scale": [0.8, 1.7], "tumble": 0.4, "areas": ["debris"]},
+			{"y": [-16.0, -40.0], "meshes": ["orbit_ice_a", "orbit_ice_c", "orbit_wreck_b"], "gap": [18.0, 40.0], "loose": true, "x": [-1.1, 1.1], "scale": [0.6, 1.2], "tumble": 0.4, "areas": ["open", "boss"]},
+			# the fortress under the hull: a rail, now and then a lower deck
+			{"y": [-20.0, -20.0], "meshes": ["orbit_rail"], "gap": [0.0, 0.0], "x": -19.0, "areas": ["hull", "core"]},
+			{"y": [-30.0, -38.0], "meshes": ["orbit_deck_a", "orbit_dock", "orbit_deck_b"], "gap": [45.0, 80.0], "x": [0.45, 0.95], "quarter": true, "areas": ["hull", "core"]},
+			{"y": [-32.0, -38.0], "meshes": ["orbit_dock", "orbit_deck_b"], "gap": [80.0, 120.0], "x": [-1.0, -0.75], "quarter": true, "areas": ["boss"]},
+			# habitat wheels in the open
+			{"y": [-32.0, -44.0], "meshes": ["orbit_wheel"], "gap": [70.0, 110.0], "x": [-0.7, 0.5], "scale": [0.8, 1.1], "turn": 0.35, "tilt": 0.35, "areas": ["open"]},
 		],
-		"veils": [[-38.0, 0.3, 0.035, 1.0], [-9.0, 0.16, 0.07, 1.25]],
-		"dust": [[-30.0, 110, 0.12, 2.2, 1.3, 0.4], [-12.0, 60, 0.08, 3.4, 1.8, 0.4], [-4.5, 26, 0.06, 5.0, 2.6, 0.3]],
-		"ground": {"untint": 0.5, "dim": 1.1, "desat": 0.5, "contrast": 1.3, "haze_amt": 0.4, "t_dim": 1.45, "t_contrast": 1.4, "t_haze_amt": 0.25},
+		"dust": [[-30.0, 100, 0.12, 2.2, 1.3, 0.4], [-12.0, 55, 0.08, 3.4, 1.8, 0.4], [-4.5, 24, 0.06, 5.0, 2.6, 0.3]],
+		"ground": {"untint": 0.5, "dim": 1.0, "desat": 0.5, "contrast": 1.3, "haze_amt": 0.2, "t_dim": 1.25, "t_contrast": 1.4, "t_haze_amt": 0.2},
 	}
 
 

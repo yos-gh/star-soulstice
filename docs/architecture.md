@@ -97,21 +97,22 @@ Stages ──> StageDef（stage1.gd …）
 
 ## 背景を足す
 
-ステージ定義の `backdrop` に `nebula` / `planet` / `stars` / `deep` / `rocks` / `tunnel` / `sky` / `globe` / `warp` / `giant` / `strata` / `veils` / `dust` / `ground` を書く（どれも省略可。中身は `scripts/terrain/backdrop.gd` の冒頭）。ステージが変わると作り直される。色合いは配色（`palette.gd`、F2）が決める。
+ステージ定義の `backdrop` に `nebula` / `planet` / `stars` / `deep` / `rocks` / `tunnel` / `sky` / `globe` / `warp` / `giant` / `strata` / `dust` / `ground` を書く（どれも省略可。中身は `scripts/terrain/backdrop.gd` の冒頭）。ステージが変わると作り直される。色合いは配色（`palette.gd`、F2）が決める。
 
 ### ガス惑星の低軌道（ステージ 1）
 
-星雲と遠い星の手前に、奥から順に、ガス惑星、塵の膜、軌道上の構造物とデブリ、流れる塵を重ねる。どれもスクロールで流れ、深いものほど画面ではゆっくり動く。乱数は背景専用（`star_rng`、`Strata.rng`）で、本編の乱数を動かさない（背景を変えても自動操縦のログは変わらない）。
+星雲と遠い星の手前に、奥から順に、ガス惑星、軌道上の構造物とデブリ、流れる塵を重ねる。主役は黒い宇宙：惑星は画面の一部だけ（外殻と中枢では画面の外）、浮遊物は 1 つずつ間をあけて出し、あいだに最も奥の暗さを残す。どれもスクロールで流れ、深いものほど画面ではゆっくり動く。乱数は背景専用（`star_rng`、`Strata.rng`）で、本編の乱数を動かさない（背景を変えても自動操縦のログは変わらない）。
 
-- `backdrop.giant = {radius, y, ease, at: {エリア: [画面 x, 画面 y]}, light: {エリア: 光の向き}}`：巨大なガス惑星（`shaders/giant.gdshader`）。雲の縞と嵐がスクロールに合わせて足もとを流れる。エリアが変わると、中心が `at`（960 × 720 の画面の位置）へ約 `ease` 秒かけてすべり、光の向きも変わる（デブリ帯は惑星のへり、ラザロは真上、ボスは雷の光る夜側）。へりの外の大気は `shaders/atmosphere.gdshader`。
-- `backdrop.strata = [層, ...]`：下を流れる構造物やデブリの層（中身は `scripts/terrain/strata.gd`。書き方は冒頭のコメント）。層ごとに深さ `y`、モデル `meshes`、間隔 `gap`、横の範囲 `x`、転がり `tumble`、回転 `turn`、出るエリア `areas`。モデルは `scripts/models/orbit_models.gd`（誘導レール、下層デッキ、ドック、回る居住リング、残骸、氷）で、深いほど霞に溶ける。誘導灯（色の透明度 0.5）は光が画面の下へ走り、標識灯（0.25）は点滅する（`shaders/orbit_glow.gdshader`）。
-- `backdrop.veils = [[高さ, 濃さ, 粗さ, 速さの倍率], ...]`：層のあいだの塵の膜。`backdrop.dust = [[高さ, 数, 幅, 長さ, 速さの倍率, 明るさ], ...]`：流れ去る塵の筋（スクロールが速いほど長い）。
-- プレイ面の岩（茶色、当たる）と見分けがつくよう、背景の氷と残骸は青紫がかった灰色で暗く、近すぎる深さには置かない。惑星の明るい縞も、白い予告線と自機のショットが沈まない明るさに抑える。
+- `backdrop.giant = {radius, y, ease, at: {エリア: [画面 x, 画面 y]}, from: {エリア: [x, y]}, light: {エリア: 光の向き}}`：巨大なガス惑星（`shaders/giant.gdshader`）。雲の縞と嵐がスクロールに合わせて足もとを流れる。エリアが変わると、中心が `at`（960 × 720 の画面の位置）へ約 `ease` 秒かけてすべり、光の向きも変わる（デブリ帯では左下、外殻で後ろへ去り、ラザロの宙域にはなく、ボスでは右上から夜側が三日月で昇る）。`at` は画面の外でもよく、見えていないときに `from` のあるエリアへ入ると、そこから現れる。へりの外の大気は `shaders/atmosphere.gdshader`。
+- `backdrop.strata = [層, ...]`：下を流れる構造物やデブリの層（中身は `scripts/terrain/strata.gd`。書き方は冒頭のコメント）。層ごとに深さ `y`、モデル `meshes`、間隔 `gap`、横の範囲 `x`、転がり `tumble`、回転 `turn`、出るエリア `areas`。モデルは `scripts/models/orbit_models.gd`（誘導レール、下層デッキ、ドック、回る居住リング、残骸、氷）で、深いほど宇宙の暗さに溶ける。誘導灯（色の透明度 0.5）は光が画面の下へ走り、標識灯（0.25）は点滅する（`shaders/orbit_glow.gdshader`）。
+- `backdrop.nebula.dim`：星雲の明るさの倍率（ステージ 1 は 0.4。黒を残す）。
+- `backdrop.dust = [[高さ, 数, 幅, 長さ, 速さの倍率, 明るさ], ...]`：流れ去る塵の筋（スクロールが速いほど長い）。
+- プレイ面の岩（茶色、当たる）と見分けがつくよう、背景の氷と残骸は色味のない灰色で暗く、近すぎる深さには置かない。惑星の明るい縞も、白い予告線と自機のショットが沈まない明るさに抑える。
 - 閲覧モードの SCENERY の `S1 ORBIT …` で、エリアごとの背景だけを見られる。
 
 ### 地面の配色（ステージごと）
 
-- `ground_theme`（ステージ定義）：区画の塗り。`IslandGen.THEMES` の名前で、もとの色を別の色へ置き換える。ステージ 1 は `orbital`（明るい鋼、真鍮色の縁、緑の灯り）。書かなければもとの暗い鋼。
+- `ground_theme`（ステージ定義）：区画の塗り。`IslandGen.THEMES` の名前で、もとの色を別の色へ置き換える。ステージ 1 は `orbital`（色味のない中くらいの暗さの灰色、黄土の縁、黄緑の灯り）。書かなければもとの暗い鋼。破壊可能タイルの塗りは同じ名前で `GroundModels.TILE_PAINT` に書く（`orbital` は苔色・砂色・梅鼠）。青は自機と敵弾のために空けておき、地面・タイル・背景には使わない。
 - `backdrop.ground = {untint, dim, desat, contrast, haze_amt, t_dim, t_desat, t_contrast, t_haze_amt}`：配色（`palette.gd`）の地面の値に掛ける倍率。`t_` は破壊可能タイル。`untint`（0〜1）は配色の色かぶりを抜く割合。
 
 ### トンネル（ステージ 2）
