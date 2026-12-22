@@ -136,18 +136,14 @@ static func apply(game: Game, name: String) -> void:
 	for cm: ShaderMaterial in [PlanetModels.cloud_material(), PlanetModels.deep_material()]:
 		cm.set_shader_parameter("haze", sk[0])
 		cm.set_shader_parameter("desat", p["sky_desat"])
-	# the ground and its tiles share the recession; the tiles keep more
-	# colour. A stage may set its own light on them (Backdrop "ground")
-	var gr: Dictionary = t.config.get("ground", {})
+	# the ground and its tiles share the recession; the tiles keep more colour
 	for gm: ShaderMaterial in [Vox.ground_mat, Vox.tile_mat]:
-		var tile := gm == Vox.tile_mat
-		var pre := "t_" if tile else ""
-		gm.set_shader_parameter("tint", (p["g_tint"] as Color).lerp(Color.WHITE, float(gr.get("untint", 0.0))))
-		gm.set_shader_parameter("dim", float(p["g_dim"]) * float(gr.get(pre + "dim", 1.0)))
-		gm.set_shader_parameter("desat", float(p["t_desat"] if tile else p["g_desat"]) * float(gr.get(pre + "desat", 1.0)))
-		gm.set_shader_parameter("contrast", minf(1.0, float(p["g_con"]) * float(gr.get(pre + "contrast", 1.0))))
+		gm.set_shader_parameter("tint", p["g_tint"])
+		gm.set_shader_parameter("dim", p["g_dim"])
+		gm.set_shader_parameter("desat", p["t_desat"] if gm == Vox.tile_mat else p["g_desat"])
+		gm.set_shader_parameter("contrast", p["g_con"])
 		gm.set_shader_parameter("haze", p["g_haze"])
-		gm.set_shader_parameter("haze_amt", float(p["g_haze_amt"]) * float(gr.get(pre + "haze_amt", 1.0)))
+		gm.set_shader_parameter("haze_amt", p["g_haze_amt"])
 
 
 static func next(game: Game) -> String:

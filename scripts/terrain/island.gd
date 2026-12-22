@@ -15,15 +15,12 @@ const TILE_TOP := [0.0, 0.125, 0.25]  # above the deck (tiles sit in sockets)
 var game: Game
 var w := 0
 var h := 0
-var theme := ""  # its paint (IslandGen.THEMES)
 var types := PackedInt32Array()  # -1 = no tile
 var hp := PackedFloat32Array()
 var hidden := PackedByteArray()
 var inst := PackedInt32Array()  # tile idx -> multimesh slot
-var look := PackedInt32Array()  # tile idx -> its type and livery: an index into the two below
-var slot_tile: Array = []  # per look: slot -> tile idx (plain Arrays: packed ones are copied on access)
-var mms: Array[MultiMesh] = []  # per look (null = none of it here)
-var cols: Array[Color] = []  # per look: its shards
+var slot_tile: Array = [[], [], []]  # per type: slot -> tile idx (plain Arrays: packed ones are copied on access)
+var mms: Array[MultiMesh] = []
 var alive_tiles := 0
 
 
@@ -31,7 +28,6 @@ func setup(g: Game, lay: Dictionary) -> void:
 	game = g
 	w = lay["w"]
 	h = lay["h"]
-	theme = lay.get("theme", "")
 	types = (lay["types"] as PackedInt32Array).duplicate()
 	hidden = lay["hidden"]
 	hp.resize(w * h)
@@ -39,37 +35,22 @@ func setup(g: Game, lay: Dictionary) -> void:
 	var rock := MeshInstance3D.new()
 	rock.mesh = lay["mesh"]
 	add_child(rock)
-	look.resize(w * h)
-	var first := [0, 0, 0]  # the first look of each type
-	var names: Array[String] = []
-	for t in 3:
-		first[t] = names.size()
-		for k in GroundModels.liveries(t, theme):
-			names.append(GroundModels.tile_name(t, theme, k))
-			cols.append(GroundModels.tile_col(t, theme, k))
-			slot_tile.append([])
-	# (drawn by hash, not from the game's random numbers)
-	var salt: int = lay.get("seed", 0)
+	var counts := [0, 0, 0]
 	for idx in w * h:
 		var t := types[idx]
 		if t >= 0:
-			var k: int = first[t] + _livery(t, idx, salt)
-			look[idx] = k
-			inst[idx] = slot_tile[k].size()
-			slot_tile[k].push_back(idx)
+			inst[idx] = counts[t]
+			slot_tile[t].push_back(idx)
+			counts[t] += 1
 			hp[idx] = TILE_HP[t]
 			alive_tiles += 1
-	for k in names.size():
-		var n: int = slot_tile[k].size()
-		if n == 0:
-			mms.append(null)
-			continue
+	for k in 3:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = Vox.get_mesh(names[k])
-		mm.instance_count = n
-		mm.visible_instance_count = n
+		mm.mesh = Vox.get_mesh("tile%d" % k)
+		mm.instance_count = counts[k]
+		mm.visible_instance_count = counts[k]
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		add_child(mi)
@@ -80,13 +61,8 @@ func setup(g: Game, lay: Dictionary) -> void:
 			var c := cell_center(idx % w, idx / w)
 			# slightly inset and raised so no face is coplanar with the deck
 			# (coplanar tops flickered)
-			mms[look[idx]].set_instance_transform(inst[idx], Transform3D(Basis.from_scale(Vector3(0.96, 1.0, 0.96)), c + Vector3(0, -IslandGen.R * 0.5 + 0.06, 0)))
-			mms[look[idx]].set_instance_color(inst[idx], Color(1, 1, 1))
-
-
-## The livery of tile idx (0 .. how many its type has).
-func _livery(t: int, idx: int, salt: int) -> int:
-	return absi(hash(Vector3i(idx % w, idx / w, salt))) % GroundModels.liveries(t, theme)
+			mms[t].set_instance_transform(inst[idx], Transform3D(Basis.from_scale(Vector3(0.96, 1.0, 0.96)), c + Vector3(0, -IslandGen.R * 0.5 + 0.06, 0)))
+			mms[t].set_instance_color(inst[idx], Color(1, 1, 1))
 
 
 func cell_center(i: int, j: int) -> Vector3:
@@ -123,7 +99,7 @@ func damage(idx: int, dmg: float) -> float:
 		return dmg - before
 	else:
 		var f: float = 0.5 + 0.5 * hp[idx] / TILE_HP[t]
-		mms[look[idx]].set_instance_color(inst[idx], Color(f * 1.25, f * 1.15, f * 1.1))
+		mms[t].set_instance_color(inst[idx], Color(f * 1.25, f * 1.15, f * 1.1))
 	return 0.0
 
 
@@ -133,8 +109,8 @@ func _destroy(idx: int) -> void:
 	var world := position + cell_center(idx % w, idx / w)
 	types[idx] = -1
 	alive_tiles -= 1
-	_drop_slot(idx)
-	game.on_tile_broken(at, world, t, hidden[idx] == 1, cols[look[idx]])
+	_drop_slot(t, idx)
+	game.on_tile_broken(at, world, t, hidden[idx] == 1)
 
 
 
@@ -143,22 +119,21 @@ func crush(idx: int) -> void:
 	var t := types[idx]
 	types[idx] = -1
 	alive_tiles -= 1
-	_drop_slot(idx)
-	game.tile_break_fx(position + cell_center(idx % w, idx / w), t, cols[look[idx]])
+	_drop_slot(t, idx)
+	game.tile_break_fx(position + cell_center(idx % w, idx / w), t)
 
 ## Removes a tile from its MultiMesh by moving the last visible slot into
 ## its place and shrinking the visible count.
-func _drop_slot(idx: int) -> void:
-	var k := look[idx]
-	var mm := mms[k]
+func _drop_slot(t: int, idx: int) -> void:
+	var mm := mms[t]
 	var s := inst[idx]
 	var last := mm.visible_instance_count - 1
 	if last < 0:
 		last = mm.instance_count - 1
 	if s != last:
-		var moved: int = slot_tile[k][last]
+		var moved: int = slot_tile[t][last]
 		mm.set_instance_transform(s, mm.get_instance_transform(last))
 		mm.set_instance_color(s, mm.get_instance_color(last))
-		slot_tile[k][s] = moved
+		slot_tile[t][s] = moved
 		inst[moved] = s
 	mm.visible_instance_count = last

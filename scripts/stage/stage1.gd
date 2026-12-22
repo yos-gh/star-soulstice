@@ -43,19 +43,16 @@ func _init() -> void:
 			"gap": [10.0, 18.0],
 		},
 	}
-	ground_theme = "orbital"
 	backdrop = {
 		# mostly the black of space: the nebula is only a breath of colour
 		"nebula": {"y": -240.0, "size": 760.0, "dim": 0.4},
 		"stars": [[-55.0, 70, 0.2], [-120.0, 200, 0.42], [-205.0, 420, 0.75]],
-		# the gas giant the stage flies away from: close by on the left at
-		# first, it dwindles all the way, crosses the open space behind
-		# Lazaro and is a small crescent beside the boss
+		# in low orbit of a gas giant: its edge crosses the screen at first,
+		# it fills the view under Lazaro, and the boss waits on its night side
 		"giant": {
-			"radius": 57.0, "y": -152.0, "ease": 44.0,
-			"start": [20.0, 560.0, 1.0],
-			"at": {"debris": [150.0, 440.0, 0.62], "hull": [210.0, 330.0, 0.46], "open": [520.0, 250.0, 0.36], "core": [720.0, 280.0, 0.28], "boss": [840.0, 340.0, 0.17]},
-			"light": {"debris": Vector3(0.5, 0.75, -0.35), "hull": Vector3(0.35, 0.8, -0.35), "open": Vector3(-0.2, 0.8, -0.4), "core": Vector3(-0.6, 0.5, -0.4), "boss": Vector3(-0.8, 0.2, -0.3)},
+			"radius": 92.0, "y": -152.0, "ease": 16.0,
+			"at": {"debris": [130.0, 560.0], "hull": [250.0, 250.0], "open": [560.0, 470.0], "core": [760.0, 260.0], "boss": [690.0, 620.0]},
+			"light": {"debris": Vector3(0.5, 0.75, -0.35), "hull": Vector3(0.3, 0.9, 0.1), "open": Vector3(-0.35, 0.85, -0.3), "core": Vector3(-0.8, 0.45, -0.4), "boss": Vector3(-0.8, -0.05, -0.6)},
 		},
 		# few and far between, each a sight of its own, black space between
 		"strata": [
@@ -71,7 +68,6 @@ func _init() -> void:
 			{"y": [-32.0, -44.0], "meshes": ["orbit_wheel"], "gap": [70.0, 110.0], "x": [-0.7, 0.5], "scale": [0.8, 1.1], "turn": 0.35, "tilt": 0.35, "areas": ["open"]},
 		],
 		"dust": [[-30.0, 100, 0.12, 2.2, 1.3, 0.4], [-12.0, 55, 0.08, 3.4, 1.8, 0.4], [-4.5, 24, 0.06, 5.0, 2.6, 0.3]],
-		"ground": {"untint": 0.5, "dim": 1.0, "desat": 0.5, "contrast": 1.3, "haze_amt": 0.2, "t_dim": 1.25, "t_contrast": 1.4, "t_haze_amt": 0.2},
 	}
 
 

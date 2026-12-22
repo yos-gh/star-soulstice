@@ -67,27 +67,9 @@ const ROCK_S := Color(0.16, 0.15, 0.14)
 const ROCK_D := Color(0.14, 0.13, 0.12)
 const ORE := Color(0.5, 0.35, 0.95)
 
-## Paint jobs: the colours above -> what a stage uses instead
-## (StageDef.ground_theme). "" = as they are.
-##   orbital  stage 1: worn titanium, a neutral grey of middling
-##            darkness, a thin ochre trim, olive-green lights. No blue: that
-##            is left to the ship and the enemy's shells
-const THEMES := {
-	"": {},
-	"orbital": {
-		HULL_A: Color(0.378, 0.395, 0.381), HULL_B: Color(0.34, 0.355, 0.341), HULL_C: Color(0.444, 0.46, 0.436),
-		SEAM: Color(0.236, 0.245, 0.241), SIDE: Color(0.283, 0.295, 0.291), UNDER: Color(0.208, 0.218, 0.216),
-		TRIM: Color(0.56, 0.5, 0.34), RIM: Color(0.444, 0.46, 0.441), PIPE: Color(0.473, 0.49, 0.466),
-		SOCKET: Color(0.269, 0.28, 0.271), CHANNEL: Color(0.189, 0.2, 0.201),
-		CONDUIT: Color(0.36, 0.52, 0.28), CYAN: Color(0.6, 0.75, 0.4), CORE: Color(0.37, 0.49, 0.29),
-		ROCK: Color(0.34, 0.345, 0.341), ROCK_L: Color(0.406, 0.415, 0.406), ROCK_S: Color(0.274, 0.28, 0.281), ROCK_D: Color(0.217, 0.22, 0.221),
-	},
-}
 
-
-## w, h in cells, `theme` one of THEMES. Returns {w, h, kind, types,
-## hidden, mesh, turrets, lift, theme, seed}.
-static func make(seed: int, kind: String, w: int, h: int, turret_count: int, theme := "") -> Dictionary:
+## w, h in cells. Returns {w, h, kind, types, hidden, mesh, turrets}.
+static func make(seed: int, kind: String, w: int, h: int, turret_count: int) -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed
 	var cell_in := PackedByteArray()
@@ -224,9 +206,8 @@ static func make(seed: int, kind: String, w: int, h: int, turret_count: int, the
 		_cargo(v, info)
 	else:
 		_structure(v, info)
-	v.recolor(THEMES[theme])
 	var mesh := v.mesh(R, Vector3(0, dd, 0), true)
-	return {"w": w, "h": h, "kind": kind, "types": types, "hidden": hidden, "mesh": mesh, "turrets": tcells, "lift": R if kind == "cargo" else 0.0, "theme": theme, "seed": seed}
+	return {"w": w, "h": h, "kind": kind, "types": types, "hidden": hidden, "mesh": mesh, "turrets": tcells, "lift": R if kind == "cargo" else 0.0}
 
 
 ## 0 = empty, 1 = rim/margin, 2 = deck cell.

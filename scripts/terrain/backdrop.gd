@@ -50,25 +50,19 @@ extends Node3D
 ##           trails behind their heads), faster and longer as w grows,
 ##           while the ordinary stars fade out. Each area eases w toward
 ##           its `to` (an area started at once takes its `from`).
-##   giant   {radius, y, start: [x, y, size], at: {area: [x, y, size]},
-##           light: {area: Vector3}, ease}  a gas giant below (stage 1),
+##   giant   {radius, y, at: {area: [screen x, screen y]}, light: {area:
+##           Vector3}, ease}  a gas giant right below (stage 1),
 ##           shaders/giant.gdshader: a sphere whose centre lies at height y
-##           under that point of the 960 x 720 screen, `size` times as
-##           large. The stage flies away from it: from `start` it glides
-##           on toward each area's place in turn (`ease` = about how many
-##           seconds that takes: longer than an area, so it never comes to
-##           rest) and dwindles, while the light comes round to the area's.
-##           An area started at once finds it at the place before. Its
-##           cloud bands run past with the scroll, the slower the farther
+##           under that point of the 960 x 720 screen. Its cloud bands run
+##           past with the scroll (as fast as something at that depth
+##           would), and from area to area it glides to its next place
+##           (`ease` = about how many seconds that takes) while the light
+##           comes round to the area's, so its edge sweeps over the screen
 ##   strata  [layers of structures and debris streaming past, each at its
 ##           own depth and in its own areas]: see Strata
 ##   dust    [[height, count, width, length, rate, light], ...]  specks
 ##           rushing past (shaders/streak.gdshader), `rate` times as fast as
 ##           the scroll, drawn out to `length` units at the normal scroll
-##   ground  {untint, dim, desat, contrast, haze_amt, t_dim, t_contrast, t_haze_amt}
-##           how the stage's ground (and, with t_, its tiles) differs from
-##           the palette's: factors on the palette's own values;
-##           `untint` (0 to 1) takes that share of the palette's tint away
 ## Palette sets the colours of the nebula, planet, ring, giant, sky and warp.
 
 var game: Game
@@ -113,9 +107,9 @@ var giant: Node3D
 var giant_cfg := {}
 var giant_mat: ShaderMaterial
 var air_mat: ShaderMaterial
-var giant_at := Vector3.ZERO  # its centre on the screen and the log of its size, now
-var giant_vel := Vector3.ZERO
-var giant_to := Vector3.ZERO
+var giant_at := Vector2.ZERO  # its centre on the screen, now
+var giant_vel := Vector2.ZERO
+var giant_to := Vector2.ZERO
 var giant_light := Vector3.UP
 var giant_light_to := Vector3.UP
 var giant_flow := 0.0
@@ -381,25 +375,19 @@ func _build_giant(gc: Dictionary) -> void:
 		m.mesh = sp
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		giant.add_child(m)
-	_giant_area(gc["at"].keys()[0], true)
+	_giant_area(gc.get("at", {}).keys()[0], true)
 
 
 func _giant_area(a: String, now: bool) -> void:
-	var at: Dictionary = giant_cfg["at"]
-	giant_light_to = ((giant_cfg.get("light", {}) as Dictionary).get(a, giant_light_to) as Vector3).normalized()
+	var at: Dictionary = giant_cfg.get("at", {})
 	if at.has(a):
-		giant_to = _giant_place(at[a])
+		giant_to = Vector2(at[a][0], at[a][1])
+	giant_light_to = ((giant_cfg.get("light", {}) as Dictionary).get(a, giant_light_to) as Vector3).normalized()
 	if now:
-		var i := at.keys().find(a)
-		giant_at = _giant_place(giant_cfg["start"] if i <= 0 else at.values()[i - 1])
-		giant_vel = Vector3.ZERO
+		giant_at = giant_to
+		giant_vel = Vector2.ZERO
 		giant_light = giant_light_to
 		_giant_view(0.0, 0.0)
-
-
-## (the log of the size: it dwindles by the same share every second)
-func _giant_place(p: Array) -> Vector3:
-	return Vector3(p[0], p[1], log(float(p[2])))
 
 
 ## The giant after `dt` of the scroll at `speed`: it glides toward its place
@@ -416,16 +404,14 @@ func _giant_view(dt: float, speed: float) -> void:
 	var y: float = giant_cfg.get("y", -150.0)
 	# (from the resting camera, not through screen_to_y: the camera shakes,
 	# and the viewer's moves about)
-	var f := (Vector2(giant_at.x, giant_at.y) - Vector2(480, 360)) / 360.0 * tan(deg_to_rad(Game.CAM_FOV * 0.5))
+	var f := (giant_at - Vector2(480, 360)) / 360.0 * tan(deg_to_rad(Game.CAM_FOV * 0.5))
 	var pitch := deg_to_rad(Game.CAM_PITCH)
 	var fwd := Vector3(0, -sin(pitch), -cos(pitch))
 	var up := Vector3(0, cos(pitch), -sin(pitch))
 	var d := fwd + Vector3.RIGHT * f.x - up * f.y
 	giant.position = game.cam_pos + d * ((y - game.cam_pos.y) / d.y)
-	var size := exp(giant_at.z)
-	giant.scale = Vector3.ONE * size
 	var scale := 7.0
-	giant_flow += speed * dt / r * scale * size
+	giant_flow += speed * dt / r * scale
 	giant_mat.set_shader_parameter("scale", scale)
 	giant_mat.set_shader_parameter("flow", giant_flow)
 	giant_mat.set_shader_parameter("t", clock)
