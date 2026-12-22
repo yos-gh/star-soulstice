@@ -423,6 +423,7 @@ func _enter_title() -> void:
 	scroll_speed = SCROLL
 	terrain.use_stage(title_def)
 	backdrop.use(title_def.backdrop)
+	backdrop.set_area(title_def.title_area, true)
 	terrain.reset(false)
 	terrain.spawning = true
 	terrain.turrets = false

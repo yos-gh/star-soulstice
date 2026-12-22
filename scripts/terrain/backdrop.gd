@@ -49,7 +49,27 @@ extends Node3D
 ##           trails behind their heads), faster and longer as w grows,
 ##           while the ordinary stars fade out. Each area eases w toward
 ##           its `to` (an area started at once takes its `from`).
-## Palette sets the colours of the nebula, planet, ring, sky and warp.
+##   giant   {radius, y, at: {area: [screen x, screen y]}, light: {area:
+##           Vector3}, ease}  a gas giant right below (stage 1),
+##           shaders/giant.gdshader: a sphere whose centre lies at height y
+##           under that point of the 960 x 720 screen. Its cloud bands run
+##           past with the scroll (as fast as something at that depth
+##           would), and from area to area it glides to its next place
+##           (`ease` = about how many seconds that takes) while the light
+##           comes round to the area's, so its edge sweeps over the screen
+##   strata  [layers of structures and debris streaming past, each at its
+##           own depth and in its own areas]: see Strata
+##   veils   [[height, amount, grain, rate], ...]  sheets of drifting dust
+##           between the layers (shaders/veil.gdshader), running at `rate`
+##           times the scroll
+##   dust    [[height, count, width, length, rate, light], ...]  specks
+##           rushing past (shaders/streak.gdshader), `rate` times as fast as
+##           the scroll, drawn out to `length` units at the normal scroll
+##   ground  {untint, dim, desat, contrast, haze_amt, t_dim, t_contrast, t_haze_amt}
+##           how the stage's ground (and, with t_, its tiles) differs from
+##           the palette's: factors on the palette's own values;
+##           `untint` (0 to 1) takes that share of the palette's tint away
+## Palette sets the colours of the nebula, planet, ring, giant, sky and warp.
 
 var game: Game
 var config := {}
@@ -60,6 +80,7 @@ var planet_mat: ShaderMaterial
 var ring_mat: ShaderMaterial
 var planet: Node3D
 var star_layers: Array = []  # {mm: MultiMesh, pos: PackedVector3Array, rect: Rect2, size}
+var star_rng := RandomNumberGenerator.new()  # (never the global one: the scenery must not shift the game's own random draws)
 var deep: Array[MeshInstance3D] = []
 var deep_rect := Rect2()
 var belt: Array = []  # {m, a, b, spin}: the rocks layer
@@ -88,6 +109,21 @@ var warp_rate := 0.4
 var warp_flow := 0.0
 var streaks: Array = []  # {mm, pos: PackedVector3Array, rect: Rect2, width}
 var warp_rng := RandomNumberGenerator.new()
+var giant: Node3D
+var giant_cfg := {}
+var giant_mat: ShaderMaterial
+var air_mat: ShaderMaterial
+var giant_at := Vector2.ZERO  # its centre on the screen, now
+var giant_vel := Vector2.ZERO
+var giant_to := Vector2.ZERO
+var giant_light := Vector3.UP
+var giant_light_to := Vector3.UP
+var giant_flow := 0.0
+var strata: Strata
+var veils: Array = []  # {mat, rate, off}
+var dust: Array = []  # {mm, pos: PackedVector3Array, rect: Rect2, width, len, rate}
+var clock := 0.0  # seconds the scenery has run
+var lamp_run := 0.0  # how far the guide lights have run
 
 
 ## Builds the scenery for `cfg` (does nothing if it is already showing).
@@ -101,6 +137,7 @@ func use(cfg: Dictionary) -> void:
 	ring_mat = null
 	planet = null
 	star_layers.clear()
+	star_rng.seed = 11
 	deep.clear()
 	belt.clear()
 	tunnel = null
@@ -118,6 +155,14 @@ func use(cfg: Dictionary) -> void:
 	warp_to = 0.0
 	warp_flow = 0.0
 	streaks.clear()
+	giant = null
+	giant_cfg = {}
+	giant_mat = null
+	air_mat = null
+	giant_flow = 0.0
+	strata = null
+	veils.clear()
+	dust.clear()
 	level = 0.0
 	level_to = 0.0
 	sky_off = Vector2.ZERO
@@ -198,13 +243,13 @@ func build(cfg: Dictionary) -> void:
 			mm.instance_count = count
 			var pos := PackedVector3Array()
 			for i in count:
-				var p := Vector3(rect.position.x + randf() * rect.size.x, y, rect.position.y + randf() * rect.size.y)
+				var p := Vector3(rect.position.x + star_rng.randf() * rect.size.x, y, rect.position.y + star_rng.randf() * rect.size.y)
 				pos.push_back(p)
-				var s := size * (randf_range(0.6, 1.2) if randf() < 0.92 else 2.2)
+				var s := size * (star_rng.randf_range(0.6, 1.2) if star_rng.randf() < 0.92 else 2.2)
 				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, s, s)), p))
-				var tint := Color(0.75, 0.85, 1.0) if randf() < 0.7 else Color(1.0, 0.85, 0.7)
-				mm.set_instance_color(i, tint * randf_range(0.4, 1.0))
-				mm.set_instance_custom_data(i, Color(0, 0, randf(), 0))
+				var tint := Color(0.75, 0.85, 1.0) if star_rng.randf() < 0.7 else Color(1.0, 0.85, 0.7)
+				mm.set_instance_color(i, tint * star_rng.randf_range(0.4, 1.0))
+				mm.set_instance_custom_data(i, Color(0, 0, star_rng.randf(), 0))
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -249,6 +294,17 @@ func build(cfg: Dictionary) -> void:
 			m.rotation = Vector3(belt_rng.randf() * TAU, belt_rng.randf() * TAU, 0)
 			add_child(m)
 			belt.append({"m": m, "a": a, "b": b, "spin": Vector3(belt_rng.randf_range(-0.25, 0.25), belt_rng.randf_range(-0.3, 0.3), 0)})
+	if cfg.has("giant"):
+		_build_giant(cfg["giant"])
+	if cfg.has("strata"):
+		strata = Strata.new()
+		strata.game = game
+		add_child(strata)
+		strata.build(cfg["strata"])
+	for vc: Array in cfg.get("veils", []):
+		_build_veil(vc)
+	for dc: Array in cfg.get("dust", []):
+		_build_dust(dc)
 	if cfg.has("globe"):
 		_build_globe(cfg["globe"])
 	if cfg.has("warp"):
@@ -301,6 +357,157 @@ func _build_sky(sc: Dictionary) -> void:
 		clouds.append(c)
 	_place_clouds()
 	_sky_view(0.0, 0.0)
+
+
+## The gas giant (see the comment at the top): the sphere and, a little
+## larger round it, the glow of its air.
+const AIR := 1.06
+
+
+func _build_giant(gc: Dictionary) -> void:
+	giant_cfg = gc
+	var r: float = gc.get("radius", 90.0)
+	giant = Node3D.new()
+	add_child(giant)
+	giant_mat = ShaderMaterial.new()
+	giant_mat.shader = load("res://shaders/giant.gdshader")
+	air_mat = ShaderMaterial.new()
+	air_mat.shader = load("res://shaders/atmosphere.gdshader")
+	air_mat.set_shader_parameter("edge", sqrt(1.0 - 1.0 / (AIR * AIR)))
+	for k in 2:
+		var sp := SphereMesh.new()
+		sp.radius = r * (1.0 if k == 0 else AIR)
+		sp.height = sp.radius * 2.0
+		sp.radial_segments = 160
+		sp.rings = 80
+		sp.material = giant_mat if k == 0 else air_mat
+		var m := MeshInstance3D.new()
+		m.mesh = sp
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		giant.add_child(m)
+	_giant_area(gc.get("at", {}).keys()[0], true)
+
+
+func _giant_area(a: String, now: bool) -> void:
+	var at: Dictionary = giant_cfg.get("at", {})
+	if at.has(a):
+		giant_to = Vector2(at[a][0], at[a][1])
+	giant_light_to = ((giant_cfg.get("light", {}) as Dictionary).get(a, giant_light_to) as Vector3).normalized()
+	if now:
+		giant_at = giant_to
+		giant_vel = Vector2.ZERO
+		giant_light = giant_light_to
+		_giant_view(0.0, 0.0)
+
+
+## The giant after `dt` of the scroll at `speed`: it glides toward its place
+## (a critically damped spring: it never starts or stops short), the light
+## comes round, the clouds run past.
+func _giant_view(dt: float, speed: float) -> void:
+	if giant == null:
+		return
+	var w := 4.0 / float(giant_cfg.get("ease", 14.0))
+	giant_vel += ((giant_to - giant_at) * w * w - giant_vel * 2.0 * w) * dt
+	giant_at += giant_vel * dt
+	giant_light = giant_light.lerp(giant_light_to, 1.0 - exp(-dt * w)).normalized()
+	var r: float = giant_cfg.get("radius", 90.0)
+	var y: float = giant_cfg.get("y", -150.0)
+	# (from the resting camera, not through screen_to_y: the camera shakes,
+	# and the viewer's moves about)
+	var f := (giant_at - Vector2(480, 360)) / 360.0 * tan(deg_to_rad(Game.CAM_FOV * 0.5))
+	var pitch := deg_to_rad(Game.CAM_PITCH)
+	var fwd := Vector3(0, -sin(pitch), -cos(pitch))
+	var up := Vector3(0, cos(pitch), -sin(pitch))
+	var d := fwd + Vector3.RIGHT * f.x - up * f.y
+	giant.position = game.cam_pos + d * ((y - game.cam_pos.y) / d.y)
+	var scale := 7.0
+	giant_flow += speed * dt / r * scale
+	giant_mat.set_shader_parameter("scale", scale)
+	giant_mat.set_shader_parameter("flow", giant_flow)
+	giant_mat.set_shader_parameter("t", clock)
+	giant_mat.set_shader_parameter("light", giant_light)
+	air_mat.set_shader_parameter("light", giant_light)
+
+
+func _build_veil(vc: Array) -> void:
+	var y: float = vc[0]
+	var a := game.from_plane(Vector3(0, 0, game.field_top - 3.0), y)
+	var b := game.from_plane(Vector3(0, 0, game.field_bottom + 3.0), y)
+	var hw := absf(game.from_plane(Vector3(game.hw_top + 3.0, 0, game.field_top), y).x)
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(hw * 2.0, b.z - a.z)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/veil.gdshader")
+	mat.render_priority = -4
+	mat.set_shader_parameter("amount", float(vc[1]))
+	mat.set_shader_parameter("grain", float(vc[2]))
+	pm.material = mat
+	var m := MeshInstance3D.new()
+	m.mesh = pm
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = Vector3(0, y, (a.z + b.z) * 0.5)
+	add_child(m)
+	veils.append({"mat": mat, "rate": float(vc[3]), "off": 0.0})
+
+
+func _build_dust(dc: Array) -> void:
+	var y: float = dc[0]
+	var count: int = dc[1]
+	var a := game.from_plane(Vector3(-game.hw_top - 1.0, 0, game.field_top - 1.0), y)
+	var b := game.from_plane(Vector3(game.hw_top + 1.0, 0, game.field_bottom + 1.0), y)
+	b.x = -a.x
+	var rect := Rect2(a.x, a.z, b.x - a.x, b.z - a.z)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/streak.gdshader")
+	mat.render_priority = -3
+	var q := PlaneMesh.new()
+	q.size = Vector2(1, 1)
+	q.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = q
+	mm.instance_count = count
+	var pos := PackedVector3Array()
+	for i in count:
+		pos.push_back(Vector3(rect.position.x + star_rng.randf() * rect.size.x, y, rect.position.y + star_rng.randf() * rect.size.y))
+		var tint: Color = DUST_TINTS[star_rng.randi() % DUST_TINTS.size()]
+		tint.a = float(dc[5]) * star_rng.randf_range(0.35, 1.0)
+		mm.set_instance_color(i, tint)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(rect.position.x - 5, y - 5, rect.position.y - 40), Vector3(rect.size.x + 10, 10, rect.size.y + 80))
+	add_child(mi)
+	dust.append({"mm": mm, "pos": pos, "rect": rect, "width": float(dc[2]), "len": float(dc[3]), "rate": float(dc[4])})
+
+
+## Ice dust: pale violet, grey and sand, never a bullet's colour.
+const DUST_TINTS := [Color(0.8, 0.8, 0.95), Color(0.75, 0.7, 0.92), Color(0.85, 0.82, 0.8)]
+
+
+## The veils and the dust after `dt` of the scroll at `speed`: the faster
+## it goes the longer the specks are drawn out.
+func _dust_view(dt: float, speed: float) -> void:
+	for V: Dictionary in veils:
+		V["off"] = float(V["off"]) + speed * dt * float(V["rate"])
+		(V["mat"] as ShaderMaterial).set_shader_parameter("off", V["off"])
+	for L: Dictionary in dust:
+		var mm: MultiMesh = L["mm"]
+		var pos: PackedVector3Array = L["pos"]
+		var rect: Rect2 = L["rect"]
+		var len: float = float(L["len"]) * maxf(0.15, speed / Game.SCROLL)
+		for i in pos.size():
+			var k := fmod(i * 0.618, 1.0)
+			var l := len * (0.6 + 0.8 * k)
+			var p := pos[i]
+			p.z += speed * dt * float(L["rate"]) * (0.85 + 0.3 * k)
+			if p.z - l > rect.end.y:
+				p.z -= rect.size.y + l
+				p.x = rect.position.x + star_rng.randf() * rect.size.x
+			pos[i] = p
+			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(L["width"], 1.0, l)), p - Vector3(0, 0, l * 0.5)))
+		L["pos"] = pos
 
 
 func _build_globe(gc: Dictionary) -> void:
@@ -447,6 +654,10 @@ func warp_out(rate := 0.3) -> void:
 func set_area(a: String, now := false) -> void:
 	if tunnel != null:
 		tunnel.set_area(a, now)
+	if giant != null:
+		_giant_area(a, now)
+	if strata != null:
+		strata.set_area(a, now)
 	if globe != null:
 		globe_to = float((globe_cfg.get("to", {}) as Dictionary).get(a, globe_to))
 		globe_rate = float((globe_cfg.get("rates", {}) as Dictionary).get(a, globe_cfg.get("rate", 0.05)))
@@ -549,6 +760,14 @@ func tick(dt: float, speed: float) -> void:
 	_sky_view(dt, speed)
 	_globe_view(dt, speed)
 	_warp_view(dt)
+	clock += dt
+	_giant_view(dt, speed)
+	_dust_view(dt, speed)
+	if strata != null:
+		strata.tick(dt, speed)
+		lamp_run += (speed + 26.0) * dt
+		OrbitModels.glow_material().set_shader_parameter("run", lamp_run)
+		OrbitModels.glow_material().set_shader_parameter("t", clock)
 	if tunnel != null:
 		tunnel.tick(dt, speed)
 	if nebula_mat != null:
@@ -566,7 +785,7 @@ func tick(dt: float, speed: float) -> void:
 			p.z += speed * dt
 			if p.z > rect.end.y:
 				p.z -= rect.size.y
-				p.x = rect.position.x + randf() * rect.size.x
+				p.x = rect.position.x + star_rng.randf() * rect.size.x
 			pos[i] = p
 			# (in warp space the streaks take over from them)
 			var s := size * (0.8 + 0.4 * fmod(i * 0.618, 1.0)) * (1.0 - warp_w * 0.999)

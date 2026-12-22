@@ -67,9 +67,27 @@ const ROCK_S := Color(0.16, 0.15, 0.14)
 const ROCK_D := Color(0.14, 0.13, 0.12)
 const ORE := Color(0.5, 0.35, 0.95)
 
+## Paint jobs: the colours above -> what a stage uses instead
+## (StageDef.ground_theme). "" = as they are.
+##   orbital  stage 1: sunlit light steel with a violet cast, brass trim,
+##            green lights; nothing near black, the empty sockets a shade
+##            of the deck
+const THEMES := {
+	"": {},
+	"orbital": {
+		HULL_A: Color(0.47, 0.485, 0.545), HULL_B: Color(0.415, 0.43, 0.495), HULL_C: Color(0.55, 0.56, 0.61),
+		SEAM: Color(0.29, 0.3, 0.37), SIDE: Color(0.35, 0.36, 0.43), UNDER: Color(0.27, 0.275, 0.35),
+		TRIM: Color(0.68, 0.59, 0.4), RIM: Color(0.56, 0.565, 0.62), PIPE: Color(0.6, 0.6, 0.64),
+		SOCKET: Color(0.33, 0.335, 0.41), CHANNEL: Color(0.25, 0.26, 0.34),
+		CONDUIT: Color(0.27, 0.56, 0.42), CYAN: Color(0.55, 0.9, 0.55), CORE: Color(0.34, 0.58, 0.44),
+		ROCK: Color(0.43, 0.4, 0.43), ROCK_L: Color(0.52, 0.485, 0.5), ROCK_S: Color(0.34, 0.32, 0.36), ROCK_D: Color(0.27, 0.255, 0.3),
+	},
+}
 
-## w, h in cells. Returns {w, h, kind, types, hidden, mesh, turrets}.
-static func make(seed: int, kind: String, w: int, h: int, turret_count: int) -> Dictionary:
+
+## w, h in cells, `theme` one of THEMES. Returns {w, h, kind, types,
+## hidden, mesh, turrets}.
+static func make(seed: int, kind: String, w: int, h: int, turret_count: int, theme := "") -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed
 	var cell_in := PackedByteArray()
@@ -206,6 +224,7 @@ static func make(seed: int, kind: String, w: int, h: int, turret_count: int) -> 
 		_cargo(v, info)
 	else:
 		_structure(v, info)
+	v.recolor(THEMES[theme])
 	var mesh := v.mesh(R, Vector3(0, dd, 0), true)
 	return {"w": w, "h": h, "kind": kind, "types": types, "hidden": hidden, "mesh": mesh, "turrets": tcells, "lift": R if kind == "cargo" else 0.0}
 

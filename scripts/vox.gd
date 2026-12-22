@@ -100,6 +100,13 @@ func put(x: int, y: int, z: int, c: Color, glow := false) -> void:
 		cells[i] = _id(c, glow)
 
 
+## Repaints the model: every colour that is a key of `map` becomes its value.
+func recolor(map: Dictionary) -> void:
+	for i in colors.size():
+		if map.has(colors[i]):
+			colors[i] = map[colors[i]]
+
+
 func erase(x: int, y: int, z: int) -> void:
 	var i := _index(x, y, z)
 	if i >= 0:

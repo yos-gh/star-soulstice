@@ -12,8 +12,8 @@
 | `scripts/stage/` | `stage_def.gd`（ステージ定義の基底）、`stage1.gd` 〜 `stage5.gd`（各ステージの中身）、`stages.gd`（ステージの並び）、`stage.gd`（定義を実行する：ウェーブ・エリア・ボス戦）、`formations.gd`（編隊の雛形） |
 | `scripts/enemies/` | `enemy.gd`（敵の共通部分）、種類ごとのスクリプト（`dart.gd` など）、`enemy_kinds.gd`（種類の登録表） |
 | `scripts/bosses/` | `boss_base.gd`（中ボス・ボスの共通部分）、`lazaro.gd` / `star_cortex.gd`（ステージ 1）、`ouroboros.gd` / `vulcan_press.gd`（ステージ 2）、`lodestar.gd` / `titan_dredge.gd`（ステージ 3）、`tempest.gd` / `behemoth.gd`（ステージ 4）、`gorgon.gd` / `omega_cortex.gd` / `star_soul.gd`（ステージ 5 の中ボスとボス 2 体：最後が最終ボス）、`marked_strikes.gd`（狙った所へ撃ち込む攻撃の共通部品：照準や落ちる所を予兆してから、ホーミングの槍（STAR CORTEX・OMEGA CORTEX・STAR SOUL の両端）や山なりの塊（VULCAN PRESS・TITAN DREDGE）が飛んで炸裂）、`bosses.gd`（登録表） |
-| `scripts/terrain/` | `terrain.gd`（地上の区画を流す）、`backdrop.gd`（星雲・惑星・星・深層の構造物・トンネル・降下する空・ワープ空間）、`tunnel.gd`（トンネル・惑星の地表の区間を流す）、`islandgen.gd`（区画の生成）、`island.gd`（区画とタイル） |
-| `scripts/models/` | `models.gd`（共通の色と振り分け）、`ship_models.gd` / `enemy_models.gd` / `boss_models.gd` / `item_models.gd` / `ground_models.gd` / `tunnel_models.gd`（トンネルの区間） / `belt_models.gd`（ステージ 3 の巨大岩・敵・ボス・背景の岩） / `planet_models.gd`（ステージ 4 の雲の峰・KESTREL・TEMPEST・BEHEMOTH・基地の扉と隔壁） / `surface_models.gd`（ステージ 5 の惑星の地表の区間・GORGON） / `core_models.gd`（ステージ 5 の最終ボス STAR SOUL：結晶の板・種・モート・棘と光の輪。ボクセルではなく、平らな面と光る稜線の立体） |
+| `scripts/terrain/` | `terrain.gd`（地上の区画を流す）、`backdrop.gd`（星雲・惑星・ガス惑星・星・深層の構造物・トンネル・降下する空・ワープ空間）、`strata.gd`（下を流れる構造物とデブリの層）、`tunnel.gd`（トンネル・惑星の地表の区間を流す）、`islandgen.gd`（区画の生成）、`island.gd`（区画とタイル） |
+| `scripts/models/` | `models.gd`（共通の色と振り分け）、`ship_models.gd` / `enemy_models.gd` / `boss_models.gd` / `item_models.gd` / `ground_models.gd` / `orbit_models.gd`（ステージ 1 の軌道上の構造物と氷） / `tunnel_models.gd`（トンネルの区間） / `belt_models.gd`（ステージ 3 の巨大岩・敵・ボス・背景の岩） / `planet_models.gd`（ステージ 4 の雲の峰・KESTREL・TEMPEST・BEHEMOTH・基地の扉と隔壁） / `surface_models.gd`（ステージ 5 の惑星の地表の区間・GORGON） / `core_models.gd`（ステージ 5 の最終ボス STAR SOUL：結晶の板・種・モート・棘と光の輪。ボクセルではなく、平らな面と光る稜線の立体） |
 | `scripts/viewer/` | 閲覧モード（`viewer.gd`）、一覧の組み立て（`viewer_catalog.gd`）、左の情報パネル（`viewer_panel.gd`） |
 | `scripts/bot.gd` | 自動操縦（`--autoplay` と閲覧モードの B） |
 | その他 `scripts/*.gd` | 自機・ショット・敵弾・アイテム・エフェクト・HUD・効果音・配色・入力・ボクセル |
@@ -97,7 +97,22 @@ Stages ──> StageDef（stage1.gd …）
 
 ## 背景を足す
 
-ステージ定義の `backdrop` に `nebula` / `planet` / `stars` / `deep` / `rocks` / `tunnel` / `sky` / `globe` / `warp` を書く（どれも省略可。中身は `scripts/terrain/backdrop.gd` の冒頭）。ステージが変わると作り直される。色合いは配色（`palette.gd`、F2）が決める。
+ステージ定義の `backdrop` に `nebula` / `planet` / `stars` / `deep` / `rocks` / `tunnel` / `sky` / `globe` / `warp` / `giant` / `strata` / `veils` / `dust` / `ground` を書く（どれも省略可。中身は `scripts/terrain/backdrop.gd` の冒頭）。ステージが変わると作り直される。色合いは配色（`palette.gd`、F2）が決める。
+
+### ガス惑星の低軌道（ステージ 1）
+
+星雲と遠い星の手前に、奥から順に、ガス惑星、塵の膜、軌道上の構造物とデブリ、流れる塵を重ねる。どれもスクロールで流れ、深いものほど画面ではゆっくり動く。乱数は背景専用（`star_rng`、`Strata.rng`）で、本編の乱数を動かさない（背景を変えても自動操縦のログは変わらない）。
+
+- `backdrop.giant = {radius, y, ease, at: {エリア: [画面 x, 画面 y]}, light: {エリア: 光の向き}}`：巨大なガス惑星（`shaders/giant.gdshader`）。雲の縞と嵐がスクロールに合わせて足もとを流れる。エリアが変わると、中心が `at`（960 × 720 の画面の位置）へ約 `ease` 秒かけてすべり、光の向きも変わる（デブリ帯は惑星のへり、ラザロは真上、ボスは雷の光る夜側）。へりの外の大気は `shaders/atmosphere.gdshader`。
+- `backdrop.strata = [層, ...]`：下を流れる構造物やデブリの層（中身は `scripts/terrain/strata.gd`。書き方は冒頭のコメント）。層ごとに深さ `y`、モデル `meshes`、間隔 `gap`、横の範囲 `x`、転がり `tumble`、回転 `turn`、出るエリア `areas`。モデルは `scripts/models/orbit_models.gd`（誘導レール、下層デッキ、ドック、回る居住リング、残骸、氷）で、深いほど霞に溶ける。誘導灯（色の透明度 0.5）は光が画面の下へ走り、標識灯（0.25）は点滅する（`shaders/orbit_glow.gdshader`）。
+- `backdrop.veils = [[高さ, 濃さ, 粗さ, 速さの倍率], ...]`：層のあいだの塵の膜。`backdrop.dust = [[高さ, 数, 幅, 長さ, 速さの倍率, 明るさ], ...]`：流れ去る塵の筋（スクロールが速いほど長い）。
+- プレイ面の岩（茶色、当たる）と見分けがつくよう、背景の氷と残骸は青紫がかった灰色で暗く、近すぎる深さには置かない。惑星の明るい縞も、白い予告線と自機のショットが沈まない明るさに抑える。
+- 閲覧モードの SCENERY の `S1 ORBIT …` で、エリアごとの背景だけを見られる。
+
+### 地面の配色（ステージごと）
+
+- `ground_theme`（ステージ定義）：区画の塗り。`IslandGen.THEMES` の名前で、もとの色を別の色へ置き換える。ステージ 1 は `orbital`（明るい鋼、真鍮色の縁、緑の灯り）。書かなければもとの暗い鋼。
+- `backdrop.ground = {untint, dim, desat, contrast, haze_amt, t_dim, t_desat, t_contrast, t_haze_amt}`：配色（`palette.gd`）の地面の値に掛ける倍率。`t_` は破壊可能タイル。`untint`（0〜1）は配色の色かぶりを抜く割合。
 
 ### トンネル（ステージ 2）
 
@@ -175,7 +190,7 @@ Stages ──> StageDef（stage1.gd …）
 | BOSS | 中ボス・ボス（STAR CORTEX は発狂から、OUROBOROS は突進から、VULCAN PRESS は暴走・発狂から、LODESTAR は暴走から、TITAN DREDGE は薙ぎ払いと発狂から、TEMPEST は SUPERCELL から、BEHEMOTH は突進と OVERRUN から、GORGON は WRATH と DEATH STARE から、OMEGA CORTEX は OVERDRIVE から、STAR SOUL は PRISM と SOULSTICE から、も。そのボスのステージの背景の上で） |
 | WAVES | 各ステージの全ウェーブを、そのエリアの地形と砲台つきで。最後にボス |
 | TERRAIN | エリアごとの地形の流れ、全区画を 1 つずつ静止で、IslandGen の全種類 |
-| SCENERY | 背景だけ（ステージ 1 は通常速度と 4 倍速、トンネルのあるステージは様式ごとに本編の速さと 1/4 の速さ、ステージ 4 はエリアごとの降下と基地への突入も、ステージ 5 は基地の出口と地表の様式、ワープ空間への突入とワープ空間） |
+| SCENERY | 背景だけ（ステージ 1 は通常速度と 4 倍速、エリアごと、トンネルのあるステージは様式ごとに本編の速さと 1/4 の速さ、ステージ 4 はエリアごとの降下と基地への突入も、ステージ 5 は基地の出口と地表の様式、ワープ空間への突入とワープ空間） |
 | FX | 爆発の大きさ別、ラザロ・ボスの最期（画面いっぱいの大爆発 `Fx.finale`、`Game.big_blast`）、自機の爆発、シールド、タイル破壊、火花、衝撃波、得点表示、弾のエネルギー化、予兆 |
 | BULLETS | 敵弾の種類と形 |
 | ITEMS | エネルギー・パワーアップ・スター |

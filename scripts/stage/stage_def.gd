@@ -60,6 +60,8 @@ var title_area := ""
 ## seed of the first section layout; each next one adds layout_seed_step
 var layout_seed := 100
 var layout_seed_step := 17
+## the paint on the sections (IslandGen.THEMES; "" = the plain dark steel)
+var ground_theme := ""
 ## the scenery (see Backdrop.build)
 var backdrop := {}
 ## [{spawns: [[delay, kind, params], ...], timeout, mid, area}], see wave()

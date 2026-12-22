@@ -182,8 +182,13 @@ static func _scenery(stages: Array[StageDef]) -> Array:
 					out.append({"name": "S%d BASE MOUTH" % d.number, "type": "backdrop", "stage": d, "area": d.areas.keys()[prev], "then": [1.0, a], "loop": 9.0, "scroll": d.scroll,
 						"desc": "空から基地の入口（外壁の正面とゲート）へ入るところ"})
 		if tunnel.is_empty():
-			out.append({"name": "S%d SCENERY" % d.number, "type": "backdrop", "stage": d, "desc": "星雲・惑星・星・深層の構造物（地形なし）"})
+			out.append({"name": "S%d SCENERY" % d.number, "type": "backdrop", "stage": d, "desc": "星雲・惑星・星・下を流れる構造物や岩（地形なし）"})
 			out.append({"name": "S%d SCENERY  FAST" % d.number, "type": "backdrop", "stage": d, "scroll": Game.SCROLL * 4.0, "desc": "4 倍速スクロールで奥行きの流れ方を見る"})
+			# a backdrop that changes from area to area: each of them
+			if d.backdrop.has("giant"):
+				for a: String in d.areas:
+					out.append({"name": "S%d ORBIT  %s" % [d.number, a.to_upper()], "type": "backdrop", "stage": d, "area": a, "scroll": d.boss_scroll if a == d.boss_area else d.scroll,
+						"desc": "ガス惑星の低軌道（%s）：惑星の位置と昼夜、下を流れる構造物・デブリ（地形なし）" % a})
 			continue
 		# a tunnel: each of its styles, at the stage's speed and slowed down
 		# (a planet's surface likewise)

@@ -40,7 +40,7 @@ func use_stage(def: StageDef) -> void:
 		for a: String in def.areas:
 			var list: Array[Dictionary] = []
 			for l: Array in def.areas[a].get("sections", []):
-				var lay := IslandGen.make(s, l[0], l[1], l[2], l[3])
+				var lay := IslandGen.make(s, l[0], l[1], l[2], l[3], def.ground_theme)
 				lay["tiles"] = (lay["types"] as PackedInt32Array).size() - (lay["types"] as PackedInt32Array).count(-1)
 				lay["anchor"] = l[4] if l.size() > 4 else ("span" if l[0] == "bridge" else "")
 				list.append(lay)
