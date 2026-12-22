@@ -48,14 +48,14 @@ func _init() -> void:
 		# mostly the black of space: the nebula is only a breath of colour
 		"nebula": {"y": -240.0, "size": 760.0, "dim": 0.4},
 		"stars": [[-55.0, 70, 0.2], [-120.0, 200, 0.42], [-205.0, 420, 0.75]],
-		# a gas giant to one side in the debris belt; it falls behind over
-		# the hull, Lazaro comes in open space, and its night side rises as a
-		# crescent beyond the boss
+		# the gas giant the stage flies away from: close by on the left at
+		# first, it dwindles all the way, crosses the open space behind
+		# Lazaro and is a small crescent beside the boss
 		"giant": {
-			"radius": 57.0, "y": -152.0, "ease": 16.0,
-			"at": {"debris": [70.0, 510.0], "hull": [-260.0, 1080.0], "open": [-300.0, 1200.0], "core": [-300.0, 1200.0], "boss": [830.0, 170.0]},
-			"from": {"boss": [1250.0, -420.0]},
-			"light": {"debris": Vector3(0.5, 0.75, -0.35), "hull": Vector3(0.5, 0.75, -0.35), "boss": Vector3(-0.72, -0.62, 0.42)},
+			"radius": 57.0, "y": -152.0, "ease": 44.0,
+			"start": [20.0, 560.0, 1.0],
+			"at": {"debris": [150.0, 440.0, 0.62], "hull": [210.0, 330.0, 0.46], "open": [520.0, 250.0, 0.36], "core": [720.0, 280.0, 0.28], "boss": [840.0, 340.0, 0.17]},
+			"light": {"debris": Vector3(0.5, 0.75, -0.35), "hull": Vector3(0.35, 0.8, -0.35), "open": Vector3(-0.2, 0.8, -0.4), "core": Vector3(-0.6, 0.5, -0.4), "boss": Vector3(-0.8, 0.2, -0.3)},
 		},
 		# few and far between, each a sight of its own, black space between
 		"strata": [

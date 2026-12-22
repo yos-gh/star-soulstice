@@ -86,7 +86,7 @@ const THEMES := {
 
 
 ## w, h in cells, `theme` one of THEMES. Returns {w, h, kind, types,
-## hidden, mesh, turrets}.
+## hidden, mesh, turrets, lift, theme, seed}.
 static func make(seed: int, kind: String, w: int, h: int, turret_count: int, theme := "") -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed
@@ -226,7 +226,7 @@ static func make(seed: int, kind: String, w: int, h: int, turret_count: int, the
 		_structure(v, info)
 	v.recolor(THEMES[theme])
 	var mesh := v.mesh(R, Vector3(0, dd, 0), true)
-	return {"w": w, "h": h, "kind": kind, "types": types, "hidden": hidden, "mesh": mesh, "turrets": tcells, "lift": R if kind == "cargo" else 0.0, "theme": theme}
+	return {"w": w, "h": h, "kind": kind, "types": types, "hidden": hidden, "mesh": mesh, "turrets": tcells, "lift": R if kind == "cargo" else 0.0, "theme": theme, "seed": seed}
 
 
 ## 0 = empty, 1 = rim/margin, 2 = deck cell.
