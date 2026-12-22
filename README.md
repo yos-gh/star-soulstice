@@ -73,7 +73,7 @@ The full key list is on the panel at the left of the screen.
 
 ## Run and build
 
-Open `project.godot` in **Godot 4.7** and press **F5**. Models, terrain, and sound effects are
+Open `project.godot` in **Godot 4.8** and press **F5**. Models, terrain, and sound effects are
 all generated in code, so the project has no asset files.
 
 To build the Windows executable, install the matching export templates and run:

@@ -609,9 +609,6 @@ func _physics_process(_delta: float) -> void:
 		var pn := Palette.next(self)
 		Controls.notice = "PALETTE : " + pn.to_upper()
 		Controls.notice_t = 2.0
-	if Input.is_action_just_pressed("fullscreen"):
-		var w := get_window()
-		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 	if state == State.PLAY or state == State.CLEAR:
 		if Input.is_action_just_pressed("pause") and not autoplay:
 			paused = not paused

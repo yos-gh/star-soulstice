@@ -17,7 +17,20 @@ var _wrapped := {}  # "size|width|text" -> its lines (see _wrap)
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	font = ThemeDB.fallback_font
+	font = _panel_font()
+
+
+## The default font, with Yu Gothic Medium (a little bold, like the Latin) for
+## the Japanese. Left to itself Godot (since 4.8) takes Yu Gothic UI from the
+## same font file, whose kana are squeezed together.
+func _panel_font() -> Font:
+	var jp := SystemFont.new()
+	jp.font_names = PackedStringArray(["Yu Gothic Medium", "Yu Gothic", "Meiryo"])
+	jp.font_weight = 600
+	var f := FontVariation.new()
+	f.base_font = ThemeDB.fallback_font
+	f.fallbacks = [jp]
+	return f
 
 
 func _process(_delta: float) -> void:
