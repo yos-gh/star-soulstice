@@ -1,92 +1,180 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
-// Enemy bullet, a flat sprite just above the play plane. It
-// is cut out with an alpha scissor so it renders in the opaque pass and writes
-// depth; otherwise the background depth-of-field blurs it over empty space.
-// INSTANCE_CUSTOM.x = style: 0 unbreakable (warm, white-hot core, dark rim)
-//                            1 breakable   (cool, dark centre, bright outline)
-//                            2 iron (shaded steel: a ball, or a long slug)
-// INSTANCE_CUSTOM.y = length / width (1 = round, > 1 = needle/capsule).
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, alpha_to_coverage;
+// Enemy bullet, a flat sprite just above the play plane, drawn whole from
+// distance shapes: nothing here is a still disc, every kind spins, ripples or
+// burns (after the bullets of Cave's and Treasure's arcade shooters: a white
+// heart, one strong colour, a dark edge, and a motion of its own).
+// It is cut out with an alpha scissor so it renders in the opaque pass and
+// writes depth; otherwise the background depth-of-field blurs it over empty
+// space.
+// INSTANCE_CUSTOM.x = style:
+//   breakable (blue, hollow: a dark inside showing through moving parts)
+//     1 rotor   a saw-edged ring of three blades, turning
+//     3 lens    a thin ellipse, tumbling end over end
+//     7 dart    a barbed head, rolling along its flight
+//   unbreakable (pink to violet, solid: a white-hot heart)
+//     0 pearl   a ball trailing a flame, a crescent circling in it
+//     4 needle  a spindle that swells and thins, a stripe screwing down it
+//     5 bloom   (HEAVY) a flower of flame, a ring of beads turning against it
+//     2 drill   (IRON) a rifled steel slug, turning about its flight
+//     6 hoop    (tethered: it will come back) a hollow toothed ring, a bead
+// INSTANCE_CUSTOM.y = length / width of the quad.
 // INSTANCE_CUSTOM.z = fuse (0 none; how far it has burned toward its burst):
-//   hot seams in a cross and a ring that blink faster as it burns down.
-// INSTANCE_CUSTOM.w = 1: tethered (it will come back): a hollow ring with a
-//   bright bead in the middle.
-// An unbreakable needle keeps the round bullet's coloured outline all
-// along; inside, its head (UV.y = 1, the way it flies) glows white-hot like
-// a round one and the glow fades through the bullet colour to dark at the
-// tail. A breakable needle is only a little brighter at the head.
+//   a dial round the heart running out, and a cross blinking ever faster.
+// INSTANCE_CUSTOM.w = phase: how far it has turned (rad; wraps at TAU, so it
+//   is only ever multiplied by whole numbers).
+// COLOR.a = flash: 1 as it leaves the gun (all white), 0 from then on.
+// UV.y = 1 is the way it flies (styles 0, 2, 4, 7).
 
-varying vec4 cust;
+varying flat vec4 cust;
+varying flat vec4 tint;
 
 void vertex() {
 	cust = INSTANCE_CUSTOM;
+	tint = COLOR;
+}
+
+// 1 inside `edge`, falling off over `w`
+float in_(float x, float edge, float w) {
+	return smoothstep(edge, edge - w, x);
+}
+
+float line(float x, float at, float w) {
+	return smoothstep(w, w * 0.4, abs(x - at));
 }
 
 void fragment() {
-	float aspect = max(cust.y, 1.0);
+	int style = int(cust.x + 0.5);
+	float ph = cust.w;
 	vec2 d = (UV - 0.5) * 2.0;
-	vec2 q = vec2(d.x, d.y * aspect);
-	float r = length(vec2(q.x, max(abs(q.y) - (aspect - 1.0), 0.0)));
-	// 0 at the tail, 1 at the head (0.5 all over a round bullet)
-	float head = aspect > 1.01 ? smoothstep(-0.9, 0.9, d.y) : 0.5;
-	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
-	vec3 col;
-	if (cust.x < 0.5) {
-		float core = smoothstep(0.58, 0.3, r);
-		float band = smoothstep(0.74, 0.88, r);
-		vec3 body = c * 1.7;
-		col = mix(body, vec3(1.7), core);
-		if (aspect > 1.01) {
-			// outline all along, the inside white-hot at the head, dark at the tail
-			float inner = smoothstep(0.62, 0.48, r);
-			vec3 inside = mix(c * 0.14, c * 1.6, smoothstep(0.05, 0.55, head));
-			inside = mix(inside, vec3(1.7), smoothstep(0.55, 0.92, head));
-			col = mix(body, inside, inner);
+	vec2 p = vec2(d.x, d.y * cust.y);  // in half-widths
+	float r = length(p);
+	float a = atan(p.y, p.x);
+	vec3 c = pow(max(tint.rgb, vec3(0.0)), vec3(2.2));
+	vec3 white = vec3(1.7);
+	vec3 pale = c * 1.7 + vec3(0.28);
+	vec3 deep = c * 0.1 + vec3(0.004, 0.004, 0.012);
+	vec3 col = deep;
+	float e;  // how far out it is: 1 on the outline
+	if (style == 1) {
+		// three blades: the edge steps in where one ends and the next begins
+		float s = fract((a + ph) / TAU * 3.0);
+		e = r / mix(0.7, 0.97, s);
+		float ring = line(e, 0.72, 0.24);
+		col = mix(col, mix(c * 0.6, pale, s * s), ring);
+		// spokes curling in to the heart
+		float sp = fract((a + ph) / TAU * 3.0 + r * 0.7);
+		col = mix(col, c * 1.2, in_(abs(sp - 0.5), 0.17, 0.1) * in_(e, 0.62, 0.1));
+		col = mix(col, white, in_(r, 0.27 + 0.04 * sin(ph * 6.0), 0.12));
+	} else if (style == 3) {
+		vec2 q = vec2(cos(ph) * p.x + sin(ph) * p.y, cos(ph) * p.y - sin(ph) * p.x);
+		e = length(vec2(q.x / 0.97, q.y / 0.52));
+		// the light runs round its rim, out to one tip and then the other
+		float tip = smoothstep(0.15, 0.85, abs(q.x));
+		col = mix(col, mix(c * 0.9, white, tip * tip), line(e, 0.68, 0.24));
+		col = mix(col, white, in_(length(q), 0.2, 0.1));
+	} else if (style == 7) {
+		float w = 0.62 + 0.3 * abs(cos(ph));
+		float y = d.y;
+		// a barbed head over a thin tail
+		float prof = y > -0.15 ? (1.0 - y) / 1.15 : mix(0.22, 0.4, (y + 1.0) / 0.85);
+		e = max(abs(p.x) / max(w * prof, 0.001), abs(y));
+		col = mix(col, pale, in_(e, 0.8, 0.2));
+		col = mix(col, deep, in_(e, 0.5, 0.15) * step(-0.1, y));
+		col = mix(col, white, in_(abs(p.x), 0.12, 0.08) * smoothstep(-0.8, 0.5, y));
+	} else if (style == 4) {
+		// a spindle: it swells and thins as it goes
+		float w = 0.84 + 0.14 * sin(ph * 2.0);
+		float y = d.y - 0.22;  // the thickest part, a little toward the head
+		float prof = y > 0.0 ? sqrt(max(1.0 - y / 0.78, 0.0)) : pow(max(1.0 + y / 1.22, 0.0), 0.75);
+		float x = p.x / max(w * prof, 0.001);
+		e = abs(x);
+		float stripe = fract(d.y * 1.8 + x * 0.28 + ph / TAU * 2.0);
+		vec3 body = mix(c * 0.45, c * 1.5, smoothstep(-1.0, 0.2, d.y));
+		body = mix(body, c * 0.22, in_(abs(stripe - 0.5), 0.17, 0.08));
+		col = mix(col, body, in_(e, 0.86, 0.2));
+		col = mix(col, white, in_(abs(x), 0.42, 0.2) * smoothstep(-0.55, 0.25, d.y));
+	} else if (style == 5) {
+		// tongues of flame swept round one way, a broken ring the other
+		float s = fract((a + ph) / TAU * 7.0 - r * 0.8);
+		float tongue = s < 0.75 ? s / 0.75 : (1.0 - s) / 0.25;
+		e = r / mix(0.72, 0.99, tongue * tongue);
+		col = mix(col, mix(c * 0.4, c * 1.8, smoothstep(0.95, 0.6, r)), in_(e, 0.92, 0.08));
+		float gap = smoothstep(0.5, 0.42, abs(fract((a - ph * 2.0) / TAU * 4.0) - 0.5) + 0.12);
+		col = mix(col, deep, line(r, 0.6, 0.12));
+		col = mix(col, pale, line(r, 0.6, 0.07) * gap);
+		// ripples running out of the heart
+		float rip = fract(r * 4.0 - ph / TAU * 5.0);
+		col = mix(col, mix(c * 1.2, vec3(1.7, 0.9, 0.5), rip), in_(r, 0.46, 0.05));
+		col = mix(col, white, in_(r, 0.24 + 0.05 * sin(ph * 5.0), 0.12));
+	} else if (style == 2) {
+		// a slug seen side on: the rifling slides across it as it turns
+		float nose = smoothstep(0.25, 1.0, d.y);
+		float w = 0.62 * sqrt(max(1.0 - nose * nose, 0.0));
+		float tail = smoothstep(-0.62, -0.7, d.y);
+		w *= 0.86 + 0.14 * smoothstep(-0.7, 0.2, d.y);
+		w = mix(w, 0.54 * pow((1.0 + d.y) / 0.38, 0.7) * (1.0 + 0.2 * sin(ph * 5.0 + d.y * 16.0)), tail);
+		float x = clamp(p.x / max(w, 0.001), -1.0, 1.0);
+		e = abs(p.x) / max(w, 0.001);
+		float turn = asin(x) / PI;
+		float groove = fract(turn * 1.5 + d.y * 1.3 - ph / TAU * 3.0);
+		float lit = 0.25 + 0.75 * sqrt(max(1.0 - (x + 0.35) * (x + 0.35) * 0.55, 0.0));
+		vec3 steel = (c * 0.07 + vec3(0.025, 0.02, 0.035)) * lit;
+		// (the grooves glow hotter toward the nose)
+		vec3 glow = mix(c * 0.8, c * 2.0 + vec3(0.25), smoothstep(-0.7, 0.6, d.y));
+		steel = mix(steel, glow, in_(abs(groove - 0.5), 0.09, 0.06));
+		steel = mix(steel, c * 0.9, smoothstep(0.62, 0.8, abs(x)) * lit);
+		steel = mix(steel, white, smoothstep(0.55, 0.85, d.y));
+		vec3 fire = mix(vec3(1.2, 0.16, 0.5), vec3(1.7, 1.0, 0.8), in_(abs(x), 0.55, 0.4) * smoothstep(-0.95, -0.65, d.y));
+		col = mix(col, mix(steel, fire, tail), in_(e, 0.9, 0.14));
+	} else if (style == 6) {
+		float tooth = smoothstep(-0.2, 0.2, cos(a * 8.0 + ph * 2.0));
+		e = r / mix(0.84, 0.97, tooth);
+		float run = fract((a - ph * 2.0) / TAU * 2.0);
+		col = mix(col, mix(c * 0.7, pale, run * run), line(r, 0.68, 0.17));
+		col = mix(col, white, in_(r, 0.2, 0.1));
+		if (r > 0.24 && r < 0.48) {
+			e = 2.0;
 		}
-		col = mix(col, c * 0.12, band);
-	} else if (cust.x > 1.5) {
-		// IRON: shaded steel with a lit rim and a hot core; a slug is a
-		// capsule, its hot core drawn out toward the head
-		vec2 qq = vec2(q.x, sign(q.y) * max(abs(q.y) - (aspect - 1.0), 0.0));
-		float z = sqrt(max(1.0 - r * r, 0.0));
-		float lit = clamp(dot(normalize(vec3(qq.x, -qq.y, z)), normalize(vec3(-0.5, 0.6, 0.65))), 0.0, 1.0);
-		col = mix(vec3(0.03, 0.025, 0.05), c * 0.55, lit);
-		float rim = smoothstep(0.66, 0.74, r) * (1.0 - smoothstep(0.84, 0.9, r));
-		col = mix(col, c * 1.6, rim);
-		float core = smoothstep(0.3, 0.12, r);
-		if (aspect > 1.01) {
-			// a slug: a hot stripe down its middle, white at the nose
-			core = smoothstep(0.32, 0.1, abs(q.x)) * smoothstep(-0.6, 0.7, d.y) * step(r, 0.7);
-			col = mix(col, c * 0.8, smoothstep(0.2, -0.8, d.y) * 0.5);
-		}
-		col = mix(col, c * 2.2 + vec3(0.3), core);
-		col = mix(col, vec3(0.02, 0.01, 0.04), smoothstep(0.9, 0.96, r));
 	} else {
-		float rim = smoothstep(0.42, 0.62, r) * (1.0 - smoothstep(0.8, 0.88, r));
-		float lit = aspect > 1.01 ? mix(0.8, 1.15, head) : 1.0;
-		col = mix(c * 0.1 + vec3(0.01, 0.015, 0.03), (c * 1.1 + vec3(0.08)) * lit, rim);
-		col = mix(col, vec3(0.01, 0.02, 0.04), smoothstep(0.86, 0.94, r));
+		// the ball in the middle of the quad (where it hits); behind it a
+		// flame of three tongues, the middle one leaping and falling back
+		float back = max(-p.y, 0.0);
+		float reach = 0.86 + 0.12 * sin(ph * 3.0);
+		float w = 0.58 * pow(max(1.0 - back / reach, 0.0), 0.8);
+		float lick = 0.5 + 0.5 * cos(p.x * 14.0 + sin(ph * 2.0) * 0.8);
+		float flame = abs(p.x) / max(w, 0.001) + (1.0 - lick) * smoothstep(0.35, 0.8, back) * 0.9;
+		e = r / 0.58;
+		if (back > 0.0) {
+			e = min(e, flame);
+		}
+		col = mix(col, mix(c * 1.6, c * 0.5, back), in_(e, 0.92, 0.2));
+		// inside, two arms of light wound round the heart, turning
+		float arm = fract((a - ph * 2.0) / TAU * 2.0 + r * 1.3);
+		vec3 inner = mix(c * 0.25, white, smoothstep(0.35, 0.95, arm));
+		col = mix(col, inner, in_(r, 0.47, 0.06));
+		col = mix(col, white, in_(r, 0.24, 0.08));
 	}
 	if (cust.z > 0.0) {
-		// the fuse: blinking ever faster as it burns down to the burst
-		float rate = mix(2.5, 11.0, cust.z * cust.z);
-		float on = 0.35 + 0.65 * step(0.5, fract(TIME * rate));
-		float seam = max(smoothstep(0.13, 0.06, abs(d.x - d.y) * 0.7071), smoothstep(0.13, 0.06, abs(d.x + d.y) * 0.7071));
-		seam *= smoothstep(0.84, 0.7, r) * step(0.2, r);
-		float band = smoothstep(0.08, 0.02, abs(r - 0.52));
+		// the fuse: a dial running out round the heart, and a cross in it
+		// blinking ever faster as it burns down to the burst
+		float rate = mix(2.0, 11.0, cust.z * cust.z);
+		float on = 0.3 + 0.7 * step(0.5, fract(TIME * rate));
 		vec3 hot = vec3(2.0, 1.35, 0.55);
-		// a dark casing (whatever the kind) so the hot seams stand out on it
-		col = mix(col, c * 0.16 + vec3(0.02), 0.8 * smoothstep(0.9, 0.8, r));
-		col = mix(col, hot, max(seam, band) * on);
-		col = mix(col, hot * 1.2, smoothstep(0.2, 0.08, r) * on);
+		col = mix(col, vec3(0.03, 0.012, 0.01), in_(r, 0.66, 0.06));
+		float left = step(cust.z, fract(a / TAU + 0.25));
+		col = mix(col, mix(c * 0.5, hot, left), line(r, 0.54, 0.1));
+		vec2 q = vec2(cos(ph) * p.x + sin(ph) * p.y, cos(ph) * p.y - sin(ph) * p.x);
+		float cross_ = max(in_(abs(q.x), 0.11, 0.06), in_(abs(q.y), 0.11, 0.06));
+		col = mix(col, hot, cross_ * in_(r, 0.4, 0.08) * on);
+		col = mix(col, white, in_(r, 0.17, 0.08));
 	}
-	float hole = 1.0;
-	if (cust.w > 0.5) {
-		// tethered: a ring with a bead in it
-		hole = max(step(0.46, r), step(r, 0.17));
-		col = mix(col, c * 2.0 + vec3(0.35), smoothstep(0.17, 0.08, r));
-	}
+	col = mix(col, white, tint.a);
 	ALBEDO = col;
-	ALPHA = step(r, 0.97) * hole * COLOR.a;
+	// a soft step one pixel wide, for the multisampling to smooth
+	float px = max(fwidth(e), 0.0001);
+	ALPHA = clamp((1.0 - e) / px + 0.5, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALPHA_ANTIALIASING_EDGE = 0.3;
+	ALPHA_TEXTURE_COORDINATE = UV * 64.0;
 }

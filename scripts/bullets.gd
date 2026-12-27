@@ -3,26 +3,31 @@ extends Node3D
 ## Enemy bullets on the play plane (y = 0), in packed arrays.
 ## Angles: 0 = +x (right), PI/2 = +z (down-screen).
 ##
-## Kinds (every kind comes as a round ball or a needle, a rounded bar a
-## little brighter at the head):
+## Kinds, told apart at a glance (shaders/ebullet.gdshader draws them; all of
+## them move in flight: spin, tumble, swell, burn):
+##   blue and hollow, dark inside = your shots break it
+##   pink to violet, a solid white-hot heart = they do not
 ##   SHELL  physical: shootable (blocks your shots, breaks after `hp`),
-##          low threat: the curtains of mid-size enemies and bosses. Cool
-##          blue, dark centre, bright outline.
+##          low threat: the curtains of mid-size enemies and bosses. A rotor
+##          (saw-edged ring, turning), or, the smaller ones, a lens tumbling
+##          end over end the other way; a needle is a barbed dart.
 ##   ORB    energy: cannot be shot; only the Spear aura or killing its
 ##          shooter removes it. The small fighters' and turrets' aimed shots,
-##          always announced (Game.warn). Warm orange, white-hot centre.
-##   HEAVY  big energy ball (boss): not even the Spear erases it. Warm red.
-##   IRON   big armoured ball (boss): cannot be shot or erased by the Spear,
+##          always announced (Game.warn). A pearl trailing a flame, or a
+##          needle that swells and thins with a stripe screwing down it.
+##   HEAVY  big energy ball (boss): not even the Spear erases it. A flower
+##          of crimson flame, beads turning against it.
+##   IRON   big armoured slug (boss): cannot be shot or erased by the Spear,
 ##          and it stops your shots (after the big bullets of the NES Star
-##          Soldier). Always announced. Violet steel, lit rim, hot core.
-## Each big boss ball shows how it will fly (yos: one look for three ways of
-## flying was a trap):
-##   - IRON always flies straight, fast: drawn as a long armoured slug along
-##     its flight (rail shots, press slugs)
-##   - anything that will `split` carries a fuse: hot seams in a cross and a
-##     ring that blink, faster and faster till it bursts
-##   - a `tether`ed bullet will come back (OMEGA CORTEX's NOVA): drawn as a
-##     hollow ring, a thin line of light tying it to where it will return
+##          Soldier). Always announced. A violet steel drill, turning.
+## What a bullet will do shows too (yos: one look for three ways of flying was
+## a trap):
+##   - IRON always flies straight, fast: long along its flight
+##   - anything that will `split` carries a fuse: a dial running out round a
+##     cross that blinks faster and faster till it bursts
+##   - a `tether`ed bullet will come back (OMEGA CORTEX's NOVA): a hollow
+##     toothed hoop, a thin line of light tying it to where it will return
+## The drawing is larger than what hits (RADIUS): the hit is its heart.
 ## A bullet can also `split` (burst into a ring of shells after a while), or
 ## `snake` (weave across its line of flight; no enemy uses it now: yos found
 ## weaving iron balls more stress than fun).
@@ -37,12 +42,18 @@ enum { ROUND, NEEDLE }
 const MAX := 1200
 const RADIUS := [0.27, 0.23, 0.5, 0.62]  # round hit radius per kind
 const NEEDLE_RADIUS := 0.2
-const SIZE := [0.68, 0.62, 1.5, 1.75]  # round sprite diameter per kind
-const NEEDLE_W := 0.36
-const NEEDLE_L := 1.1
-const BIG := 1.22  # curtains mix big and small bullets side by side
+const BIG := 1.22  # curtains mix rotors (big) and lenses (small) side by side
 const SMALL := 0.82
-const COLOR := [Color(0.35, 0.78, 1.0), Color(1.0, 0.5, 0.22), Color(1.0, 0.28, 0.36), Color(0.72, 0.52, 1.0)]
+## The looks (the shader's styles): width of the drawing, length / width, and
+## how fast it turns (rad/s).
+enum { PEARL, ROTOR, DRILL, LENS, SPINDLE, BLOOM, HOOP, DART }
+const WIDTH := [1.12, 0.86, 1.4, 1.12, 0.5, 1.75, 1.75, 0.6]
+const LONG := [1.0, 1.0, 1.8, 1.0, 3.5, 1.0, 1.0, 2.3]
+const SPIN := [5.0, 5.5, 9.0, -8.0, 7.0, 2.2, 2.6, 9.0]
+## How high each is drawn over the plane: small and fast over big and slow.
+const LAYER := [0.36, 0.32, 0.31, 0.33, 0.37, 0.3, 0.3, 0.34]
+const COLOR := [Color(0.22, 0.6, 1.0), Color(1.0, 0.22, 0.58), Color(1.0, 0.2, 0.24), Color(0.68, 0.42, 1.0)]
+const FLASH := 0.1  # seconds a bullet flares as it leaves the gun
 const LIFT := 0.4  # seconds a launched bullet takes to climb to the flight level
 
 var game: Game
@@ -393,52 +404,63 @@ func count_near(p: Vector3, r: float) -> int:
 	return c
 
 
+func _look(i: int) -> int:
+	if look[i] == 1:
+		return HOOP
+	match kind[i]:
+		SHELL:
+			if shape[i] == NEEDLE:
+				return DART
+			return ROTOR if size[i] >= 1.0 else LENS
+		ORB:
+			return SPINDLE if shape[i] == NEEDLE else PEARL
+		HEAVY:
+			return BLOOM
+	return DRILL
+
+
 func draw() -> void:
 	var mm := sprites.multimesh
 	mm.visible_instance_count = n
-	var pulse := 1.0 + 0.06 * sin(Time.get_ticks_msec() * 0.025)
 	for i in n:
 		var k := kind[i]
-		var b: Basis
-		var aspect := 1.0
-		if k == IRON and look[i] == 0 and vel[i].length_squared() > 1.0:
-			# a slug, long along its flight
-			var dir := vel[i].normalized()
-			b = Basis(Vector3(-dir.z, 0, dir.x) * SIZE[k] * 0.78, Vector3.UP, dir * SIZE[k] * 1.7)
-			aspect = 1.7 / 0.78
-		elif shape[i] == NEEDLE:
-			var dir := vel[i].normalized()
-			if dir.length_squared() < 0.5:
-				dir = Vector3(0, 0, 1)
-			b = Basis(Vector3(-dir.z, 0, dir.x) * NEEDLE_W, Vector3.UP, dir * NEEDLE_L)
-			aspect = NEEDLE_L / NEEDLE_W
-		else:
-			var s: float = SIZE[k] * (pulse if k != SHELL and k != IRON else 1.0)
-			b = Basis.from_scale(Vector3(s, 1.0, s))
+		var st := _look(i)
+		var w: float = WIDTH[st]
+		if st == HOOP and k == SHELL:
+			w = 0.9
 		var sc := size[i]
+		var c: Color = COLOR[k]
 		# drawn just above the ships, on the view ray through its plane point so
 		# what you see lines up with what hits
-		var y := 0.32
-		var c: Color = COLOR[k]
+		var y: float = LAYER[st]
+		var flash := 0.0
 		if lift[i] > 0.0:
 			# climbing from the gun: lower on the ray (so smaller), shrunk and
 			# dim, easing up to full size at the flight level
 			var f := 1.0 - lift[i] / LIFT
 			f = f * f * (3.0 - 2.0 * f)
-			y = lerpf(lift_y[i], 0.32, f)
+			y = lerpf(lift_y[i], y, f)
 			sc *= lerpf(0.25, 1.0, f)
-			c = Color(c.r, c.g, c.b).darkened(0.55 * (1.0 - f))
-		if sc != 1.0:
-			b = b.scaled(Vector3(sc, 1.0, sc))
-		mm.set_instance_transform(i, Transform3D(b, game.from_plane(pos[i], y)))
-		mm.set_instance_color(i, c)
+			c = c.darkened(0.55 * (1.0 - f))
+		elif age[i] < FLASH:
+			flash = 1.0 - age[i] / FLASH
+			sc *= 1.0 + 0.5 * flash
 		# the fuse: 0 none, else how far it has burned (0..1)
 		var fuse := 0.0
 		if split_n[i] > 0 and split_t[i] > 0.0:
 			fuse = clampf(age[i] / (age[i] + split_t[i]), 0.001, 1.0)
-			# a bomb is drawn a size up, to show its seams
-			mm.set_instance_transform(i, Transform3D(b.scaled(Vector3(1.25, 1.0, 1.25)), game.from_plane(pos[i], y)))
-		mm.set_instance_custom_data(i, Color(1.0 if k == SHELL else (2.0 if k == IRON else 0.0), aspect, fuse, float(look[i])))
+			sc *= 1.2  # a bomb is drawn a size up, to show its dial
+		w *= sc
+		# along its flight (the round ones turn by themselves, in the shader)
+		var dir := Vector3(0, 0, 1)
+		if st == PEARL or st == SPINDLE or st == DRILL or st == DART:
+			var v := vel[i]
+			if v.length_squared() > 0.0001:
+				dir = v.normalized()
+		var b := Basis(Vector3(-dir.z, 0, dir.x) * w, Vector3.UP, dir * (w * LONG[st]))
+		mm.set_instance_transform(i, Transform3D(b, game.from_plane(pos[i], y)))
+		mm.set_instance_color(i, Color(c.r, c.g, c.b, flash))
+		mm.set_instance_custom_data(i, Color(st, LONG[st], fuse, fposmod(age[i] * SPIN[st], TAU)))
 	_draw_tethers()
 
 
