@@ -380,11 +380,12 @@ func _debris(p: Vector3, v: Vector3, sc: float, c: Color) -> void:
 func popup(p: Vector3, text: String, c := Color(1, 1, 1), big := false) -> void:
 	var l := Label3D.new()
 	l.text = text
+	l.font = Ui.font(true)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.fixed_size = true
 	l.pixel_size = 0.0008 if big else 0.0006
-	l.font_size = 40
+	l.font_size = 34
 	l.outline_size = 8
 	l.modulate = c
 	l.outline_modulate = Color(0, 0, 0, 0.85)

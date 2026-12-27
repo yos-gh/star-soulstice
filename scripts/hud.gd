@@ -1,22 +1,33 @@
 class_name Hud
 extends Control
-## Screen overlay: score, lives, energy (homing stock), Concentration, Spear
-## readiness, form, boss gauge, messages, title, pause and results.
+## Screen overlay: attack guides, messages, pause and results. The gauges
+## are HudGauges, the title is TitleScreen (both drawn underneath this); the
+## typeface, colours and parts are Ui.
 
-const CYAN := Color(0.45, 0.9, 1.0)
-const GOLD := Color(1.0, 0.82, 0.3)
-const GREEN := Color(0.45, 1.0, 0.55)
-const PINK := Color(1.0, 0.4, 0.7)
-const DIM := Color(1, 1, 1, 0.55)
+const CYAN := Ui.CYAN
+const GOLD := Ui.GOLD
 
 var game: Game
 var font: Font
+var gauges: HudGauges
+var title: TitleScreen
+var msg_age := 0.0  # since the message on screen came up
+var msg_seen := 0.0  # game.msg_t and game.time when last drawn
+var msg_clock := 0.0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	font = ThemeDB.fallback_font
+	font = Ui.font()
+	# slanted edges need it: polygons have no smoothing of their own
+	get_viewport().msaa_2d = Viewport.MSAA_4X
+	title = TitleScreen.new()
+	title.game = game
+	add_child(title)
+	gauges = HudGauges.new()
+	gauges.game = game
+	add_child(gauges)
 
 
 func _text(p: Vector2, s: String, size: int, c: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
@@ -36,134 +47,25 @@ func _draw() -> void:
 	var g := game
 	var sz := size_v()
 	if g.state == Game.State.TITLE:
-		_title(sz)
 		_notice(sz)
 		return
 	_warnings()
 	if g.state == Game.State.VIEWER:
 		# the viewer draws its own panel; keep what the subject shows
-		_boss_gauge(sz, ViewerPanel.W if g.viewer.panel.visible else 0.0)
 		_messages(sz)
 		if g.flash_a > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, sz), Color(1, 1, 1, g.flash_a * 0.5))
 		_notice(sz)
 		return
-	# top bar
-	draw_rect(Rect2(0, 0, sz.x, 40), Color(0, 0, 0, 0.35))
-	_text(Vector2(16, 28), "SCORE", 14, DIM)
-	_text(Vector2(74, 29), "%08d" % g.score, 22, Color(1, 1, 1))
-	_text(Vector2(0, 28), "HI %08d" % maxi(g.hi_score, g.score), 16, Color(1, 0.85, 0.6), HORIZONTAL_ALIGNMENT_CENTER, sz.x)
-	for i in maxi(0, g.lives - (1 if g.player.alive else 0)):
-		_ship_icon(Vector2(sz.x - 24 - i * 22, 20))
-	# bottom bar
-	var by := sz.y - 46.0
-	draw_rect(Rect2(0, by - 6, sz.x, 52), Color(0, 0, 0, 0.35))
-	_energy(Vector2(16, by), g.player)
-	_conc(Vector2(sz.x * 0.5 - 130, by), g.player)
-	_spear(Vector2(sz.x - 250, by), g.player)
-	if g.stage != null:
-		var label := "WAVE %d/%d" % [clampi(g.stage.wi + 1, 0, g.stage.wave_count()), g.stage.wave_count()]
-		if g.stage.phase != "waves":
-			label = "BOSS"
-		_text(Vector2(0, 58), label, 13, DIM, HORIZONTAL_ALIGNMENT_RIGHT, sz.x - 14)
-		_text(Vector2(0, 74), "%d:%04.1f" % [int(g.stage_t / 60.0), fmod(g.stage_t, 60.0)], 13, DIM, HORIZONTAL_ALIGNMENT_RIGHT, sz.x - 14)
-	_boss_gauge(sz)
 	_messages(sz)
 	if g.state == Game.State.CLEAR and g.state_t > 3.0:
 		_results(sz)
 	if g.paused:
-		draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 0.5))
-		_center(sz.y * 0.45, "PAUSE", 40, Color(1, 1, 1))
-		_center(sz.y * 0.45 + 40, "%s : RESUME    %s : TITLE" % [Controls.label("pause"), Controls.label("back")], 16, DIM)
+		draw_rect(Rect2(Vector2.ZERO, sz), Color(Ui.INK, 0.6))
+		_band(sz.y * 0.45, 1.0, 1.0, "PAUSE", 36, Ui.ICE, "%s : RESUME      %s : TITLE" % [Controls.label("pause"), Controls.label("back")])
 	if g.flash_a > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, sz), Color(1, 1, 1, g.flash_a * 0.5))
 	_notice(sz)
-
-
-## The gauge of the last boss on the field that shows one (the stage boss
-## comes after the mid-boss).
-func _boss_gauge(sz: Vector2, left := 0.0) -> void:
-	for i in range(game.bosses.size() - 1, -1, -1):
-		var b := game.bosses[i]
-		if not is_instance_valid(b):
-			continue
-		var gd := b.gauge()
-		if gd.is_empty():
-			continue
-		var x: float = gd["x"]
-		var span := sz.x - left
-		var r := Rect2(left + span * x, 48, span * float(gd["w"]), gd["h"])
-		if gd.has("fracs"):
-			# one bar per core, side by side (GORGON's two eyes)
-			var fs: Array = gd["fracs"]
-			var gap := 12.0
-			var wseg := (r.size.x - gap * (fs.size() - 1)) / fs.size()
-			for k in fs.size():
-				_gauge(Rect2(r.position.x + k * (wseg + gap), r.position.y, wseg, r.size.y), fs[k], gd["color"])
-		else:
-			_gauge(r, gd["frac"], gd["color"])
-		_text(Vector2(left + span * x, gd["name_y"]), gd["name"], 13, gd["name_color"])
-		return
-
-
-func _gauge(r: Rect2, f: float, c: Color) -> void:
-	draw_rect(r.grow(2), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(f, 0.0, 1.0), r.size.y)), c)
-
-
-func _ship_icon(p: Vector2) -> void:
-	var pts := PackedVector2Array([p + Vector2(0, -9), p + Vector2(8, 7), p + Vector2(0, 3), p + Vector2(-8, 7)])
-	draw_colored_polygon(pts, Color(0.75, 0.85, 1.0))
-	draw_circle(p + Vector2(0, -2), 2.0, CYAN)
-
-
-## Energy: 8 cells, one homing laser each.
-func _energy(p: Vector2, pl: Player) -> void:
-	_text(p + Vector2(0, 12), "ENERGY", 13, GREEN)
-	var cells := Player.MAX_HOMING
-	for i in cells:
-		var r := Rect2(p.x + i * 22, p.y + 18, 18, 14)
-		draw_rect(r, Color(0.05, 0.15, 0.08, 0.9))
-		var f := clampf((pl.energy - i * Player.ENERGY_PER_HOMING) / Player.ENERGY_PER_HOMING, 0.0, 1.0)
-		if f > 0.0:
-			var full := f >= 1.0
-			draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), GREEN if full else Color(0.25, 0.55, 0.3))
-		draw_rect(r, Color(0.5, 1.0, 0.6, 0.6), false, 1.0)
-	_text(p + Vector2(84, 12), "HOMING x%d" % pl.homing_ready(), 13, Color(0.8, 1, 0.85))
-
-
-func _conc(p: Vector2, pl: Player) -> void:
-	var m := pl.shot_mul()
-	var f := pl.conc
-	var c := CYAN.lerp(GOLD, f)
-	_text(p + Vector2(0, 12), "CONCENTRATION", 13, c)
-	var r := Rect2(p.x, p.y + 18, 200, 14)
-	draw_rect(r, Color(0.05, 0.08, 0.15, 0.9))
-	draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), c)
-	# a mark at each whole multiplier (x2 ... x7)
-	var steps := int(Player.CONC_MAX_MUL - 1.0)
-	for k in range(1, steps):
-		var x := r.position.x + r.size.x * k / float(steps)
-		draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(0, 0, 0, 0.6), 2.0)
-	draw_rect(r, Color(c.r, c.g, c.b, 0.6), false, 1.0)
-	_text(Vector2(r.end.x + 8, r.end.y), "x%.1f" % m, 18 if f < 0.99 else 20, c)
-
-
-func _spear(p: Vector2, pl: Player) -> void:
-	var ready := pl.spear_cd <= 0.0
-	var c := CYAN if ready else Color(0.4, 0.55, 0.7)
-	_text(p + Vector2(0, 12), "SPEAR", 13, c)
-	var r := Rect2(p.x, p.y + 18, 90, 14)
-	draw_rect(r, Color(0.05, 0.08, 0.15, 0.9))
-	var f := 1.0 - pl.spear_cd / Player.SPEAR_CD
-	draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), c)
-	draw_rect(r, Color(c.r, c.g, c.b, 0.6), false, 1.0)
-	if ready and int(game.time * 4.0) % 2 == 0:
-		_text(Vector2(r.position.x + 6, r.end.y - 1), "READY", 12, Color(1, 1, 1))
-	var form := "FORM %s" % ["I", "II", "III"][pl.level]
-	_text(Vector2(p.x + 104, p.y + 12), form, 13, Color(0.8, 0.85, 1.0))
-	if pl.shield:
-		_text(Vector2(p.x + 104, p.y + 31), "SHIELD", 13, Color(0.5, 0.7, 1.0))
 
 
 func _messages(sz: Vector2) -> void:
@@ -177,62 +79,87 @@ func _messages(sz: Vector2) -> void:
 		_center(sz.y * 0.36 + 60, g.msg, 52, Color(1.0, 0.3 + 0.3 * blink, 0.35, a))
 		_center(sz.y * 0.36 + 120, g.msg_sub, 16, Color(1, 0.8, 0.85, a))
 	else:
-		_center(sz.y * 0.4, g.msg, 40, Color(1, 1, 1, a))
-		if g.msg_sub != "":
-			_center(sz.y * 0.4 + 32, g.msg_sub, 18, Color(0.8, 0.9, 1.0, a))
+		_banner(sz, a)
+
+
+## An ordinary message: a slanted band opens across the middle.
+func _banner(sz: Vector2, a: float) -> void:
+	var g := game
+	if g.msg_t > msg_seen:
+		msg_age = 0.0
+	msg_age += clampf(g.time - msg_clock, 0.0, 0.1)
+	msg_seen = g.msg_t
+	msg_clock = g.time
+	var c := Ui.ICE
+	match g.msg:
+		"STAGE CLEAR", "1UP":
+			c = Ui.GOLD
+		"GAME OVER", "SHIELD BROKEN":
+			c = Ui.RED
+	_band(sz.y * 0.4, clampf(msg_age / 0.28, 0.0, 1.0), a, g.msg, 34, c, g.msg_sub)
+
+
+## The band itself, its text's baseline at `y`: opened by `k`, faded by `a`.
+func _band(y: float, k: float, a: float, s: String, size: int, c: Color, sub := "") -> void:
+	var cx := size_v().x * 0.5
+	var e := 1.0 - pow(1.0 - k, 3.0)
+	var w := maxf(Ui.text_w(s, size, true) + 150.0, Ui.text_w(sub, 12) + 110.0) * e
+	var r := Rect2(cx - w * 0.5 - 15.0, y - size * 1.05, w, size * 1.4)
+	Ui.slab(self, r, Color(Ui.INK, 0.6 * a))
+	# the rails, running past the band on opposite sides
+	var k0 := r.size.y * Ui.LEAN
+	for q: Array in [[Vector2(r.position.x + k0, r.position.y), 1.0], [r.end, -1.0]]:
+		var p: Vector2 = q[0]
+		var d: float = q[1]
+		draw_line(p - Vector2(d * 60.0 * e, 0), p + Vector2(d * w, 0), Color(c, 0.35 * a), 1.0)
+		draw_line(p, p + Vector2(d * w * 0.22, 0), Color(c, 0.9 * a), 3.0)
+	var ends := 34.0
+	if w > ends * 2.0:
+		Ui.hatch(self, Rect2(r.position, Vector2(ends, r.size.y)), Color(c, 0.4 * a), game.time * 24.0, 9.0, 3.5)
+		Ui.hatch(self, Rect2(r.end.x - ends, r.position.y, ends, r.size.y), Color(c, 0.4 * a), game.time * 24.0, 9.0, 3.5)
+	# a flash as it opens
+	if k < 1.0:
+		Ui.slab(self, r, Color(1, 1, 1, 0.5 * (1.0 - k) * a))
+	var ta := a * smoothstep(0.35, 0.9, k)
+	Ui.text(self, Vector2(cx, y), s, size, Color(c, ta), HORIZONTAL_ALIGNMENT_CENTER, true, true)
+	if sub != "":
+		Ui.text(self, Vector2(cx - 10.0, r.end.y + 20.0), sub, 12, Color(Ui.ICE, ta), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _results(sz: Vector2) -> void:
 	var g := game
 	var y := sz.y * 0.5
-	draw_rect(Rect2(sz.x * 0.25, y - 30, sz.x * 0.5, 170), Color(0, 0, 0, 0.55))
+	var t := g.state_t - 3.0
 	var rows := [
 		["DESTRUCTION", "%d" % g.destroy_score],
 		["ITEMS", "%d" % g.item_score],
 		["TIME", "%d:%04.1f" % [int(g.clear_t / 60.0), fmod(g.clear_t, 60.0)]],
 		["TIME BONUS", "%d" % g.bonus],
 	]
+	var w := sz.x * 0.52
+	# one slanted row after another slides in, each a step further left
 	for i in rows.size():
-		var r: Array = rows[i]
-		_text(Vector2(sz.x * 0.29, y + i * 28), r[0], 18, Color(0.8, 0.9, 1.0))
-		_text(Vector2(0, y + i * 28), r[1], 18, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_RIGHT, sz.x * 0.71)
-	_text(Vector2(sz.x * 0.29, y + 4 * 28 + 8), "TILES %d   KILLS %d   MISS %d" % [g.tiles_broken, g.kills, g.deaths], 14, DIM)
+		var k := clampf((t - i * 0.12) / 0.3, 0.0, 1.0)
+		var e := 1.0 - pow(1.0 - k, 3.0)
+		var row: Array = rows[i]
+		var r := Rect2(sz.x * 0.25 - i * 16.0 + 80.0 * (1.0 - e), y - 20.0 + i * 32.0, w, 28)
+		var last := i == rows.size() - 1
+		var c := Ui.GOLD if last else Ui.ICE
+		Ui.slab(self, r, Color(Ui.INK, 0.68 * e))
+		Ui.slab(self, Rect2(r.position, Vector2(5, r.size.y)), Color(Ui.GOLD if last else Ui.CYAN, e))
+		if last and g.bonus > 0 and t > 0.5:
+			Ui.hatch(self, r, Color(Ui.GOLD, 0.14), g.time * 60.0, 16.0, 7.0)
+		Ui.text(self, Vector2(r.position.x + 30.0, r.end.y - 9.0), row[0], 12, Color(Ui.GOLD if last else Ui.STEEL.lightened(0.25), e))
+		Ui.text(self, Vector2(r.end.x - 14.0, r.end.y - 8.0), row[1], 15, Color(c, e), HORIZONTAL_ALIGNMENT_RIGHT, true)
+	var fa := clampf(t * 2.0 - 1.0, 0.0, 1.0)
+	Ui.text(self, Vector2(sz.x * 0.5 - 10.0, y + 4 * 32.0 + 8.0), "TILES %d     KILLS %d     MISS %d" % [g.tiles_broken, g.kills, g.deaths], 11, Color(Ui.ICE, 0.8 * fa), HORIZONTAL_ALIGNMENT_CENTER)
 	if g.state_t > 9.0:
-		_center(y + 175, "PRESS %s" % Controls.label("confirm"), 16, Color(1, 1, 1, 0.5 + 0.5 * sin(g.time * 5.0)))
-
-
-func _title(sz: Vector2) -> void:
-	draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0.02, 0.55))
-	_center(sz.y * 0.3, "STAR SOULSTICE", 64, Color(0.75, 0.9, 1.0))
-	_center(sz.y * 0.3 + 34, "PROTOTYPE  %d STAGES" % Stages.count(), 18, Color(1.0, 0.75, 0.85))
-	var y := sz.y * 0.52
-	var lines := [
-		["MOVE", Controls.label("move")],
-		["SHOT", Controls.label("shot") + "   tap fast = power x%d / hold = auto" % int(Player.CONC_MAX_MUL)],
-		["SPEAR + HOMING", Controls.label("side") + "   erases nearby bullets, 4 s cooldown"],
-		["PAUSE", Controls.label("pause")],
-	]
-	for i in lines.size():
-		var l: Array = lines[i]
-		_text(Vector2(sz.x * 0.2, y + i * 26), l[0], 16, CYAN)
-		_text(Vector2(sz.x * 0.42, y + i * 26), l[1], 16, Color(1, 1, 1, 0.85))
-	var menu := ["GAME START", "VIEWER"]
-	var many := Stages.count() > 1
-	if many:
-		menu[0] = "GAME START   <  STAGE %d  >" % game.start_stage
-	for i in menu.size():
-		var sel := game.title_sel == i
-		var c := Color(1, 1, 1, 0.8 + 0.2 * sin(game.time * 4.0)) if sel else Color(0.75, 0.85, 1.0, 0.7)
-		_center(sz.y * 0.79 + i * 34, ("-  %s  -" % menu[i]) if sel else menu[i], 22 if sel else 18, c)
-	var keys := "UP / DOWN : SELECT     " + ("LEFT / RIGHT : STAGE     " if many else "") + "%s : DECIDE" % Controls.label("confirm")
-	_center(sz.y * 0.79 + 64, keys, 13, DIM)
-	if game.hi_score > 0:
-		_center(sz.y * 0.94, "HI %08d" % game.hi_score, 16, Color(1, 0.85, 0.6))
+		Ui.text(self, Vector2(sz.x * 0.5 - 10.0, y + 178.0), "PRESS %s" % Controls.label("confirm"), 13, Color(Ui.CYAN, 0.55 + 0.45 * sin(g.time * 5.0)), HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 func _notice(sz: Vector2) -> void:
 	if Controls.notice_t > 0.0:
-		_text(Vector2(0, sz.y - 60), Controls.notice, 14, Color(1, 1, 1, clampf(Controls.notice_t, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+		_text(Vector2(0, sz.y - 62), Controls.notice, 12, Color(1, 1, 1, clampf(Controls.notice_t, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 
 
 ## Telegraphs (see Game.warn), all in white: a lock-on reticle of four
