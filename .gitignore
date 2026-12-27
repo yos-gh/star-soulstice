@@ -11,6 +11,7 @@
 !/README.md
 !/LICENSE
 !/docs/
+!/fonts/
 
 # Godot cache, captures and scratch files, wherever they appear
 .godot/
