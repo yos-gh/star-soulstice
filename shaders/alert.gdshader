@@ -20,7 +20,7 @@ uniform vec4 deep : source_color = vec4(0.16, 0.0, 0.01, 1.0);
 uniform vec4 hot : source_color = vec4(1.0, 0.13, 0.05, 1.0);
 uniform vec4 lit : source_color = vec4(1.0, 0.78, 0.1, 1.0);
 
-const float LEAN = 0.35;
+const float LEAN = 0.5;  // (Ui.LEAN)
 
 // `c` (alpha `a`) laid over what is there
 vec4 over(vec4 base, vec3 c, float a) {
@@ -67,12 +67,12 @@ void fragment() {
 		float along = mix(size.x - p.x, p.x, up) + (up * 2.0 - 1.0) * ty * LEAN;
 		float in_front = tape * (size.x + 60.0);
 		if (along < in_front) {
-			float s = fract((p.x + p.y * 0.9 + t * 70.0 * (up * 2.0 - 1.0)) / 46.0);
+			float s = fract((p.x + p.y * LEAN + t * 70.0 * (up * 2.0 - 1.0)) / 46.0);
 			float stripe = smoothstep(0.0, 0.03, s) - smoothstep(0.5, 0.53, s);
 			vec3 c = mix(vec3(0.05, 0.02, 0.0), lit.rgb * (0.82 + 0.35 * beat), stripe);
 			// (white-hot where it is still running in)
 			c = mix(c, vec3(1.0, 0.95, 0.75), smoothstep(160.0, 0.0, in_front - along) * step(tape, 0.999));
-			o = over(o, c, 0.95);
+			o = over(o, c, 0.86);
 		}
 	}
 	// a hairline inside and outside
