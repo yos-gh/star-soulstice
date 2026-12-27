@@ -18,9 +18,11 @@ uniform float half_h = 150.0;
 uniform float tape_h = 26.0;
 uniform vec4 deep : source_color = vec4(0.16, 0.0, 0.01, 1.0);
 uniform vec4 hot : source_color = vec4(1.0, 0.13, 0.05, 1.0);
-uniform vec4 lit : source_color = vec4(1.0, 0.78, 0.1, 1.0);
+uniform vec4 tint : source_color = vec4(0.86, 0.05, 0.04, 1.0);  // the tapes
+uniform vec4 lit : source_color = vec4(1.0, 0.86, 0.8, 1.0);  // white-hot
+uniform float lean = 0.0;  // of the mesh and the blades of light
 
-const float LEAN = 0.5;  // (Ui.LEAN)
+const float LEAN = 0.5;  // of the tapes' stripes (Ui.LEAN)
 
 // `c` (alpha `a`) laid over what is there
 vec4 over(vec4 base, vec3 c, float a) {
@@ -32,19 +34,20 @@ void fragment() {
 	vec2 p = UV * size;
 	vec4 o = vec4(0.0);
 
-	// the edges
+	// the edges, over a screen a little darkened
+	o = over(o, vec3(0.03, 0.0, 0.0), 0.3 * edge * slab);
 	vec2 q = abs(UV - 0.5) * 2.0;
 	float v = pow(clamp(length(pow(q, vec2(2.4))), 0.0, 1.4), 1.6);
 	o = over(o, hot.rgb * (0.55 + 0.45 * beat), clamp(v * (0.22 + 0.5 * beat), 0.0, 0.8) * edge);
-	float lean_x = p.x + p.y * LEAN;
-	vec2 cell = abs(fract(vec2(lean_x, p.x * LEAN - p.y) / 22.0) - 0.5);
+	float lean_x = p.x + p.y * lean;
+	vec2 cell = abs(fract(vec2(lean_x, p.x * lean - p.y) / 22.0) - 0.5);
 	float mesh = smoothstep(0.455, 0.49, max(cell.x, cell.y));
-	o = over(o, mix(hot.rgb, lit.rgb, 0.45), mesh * v * (0.12 + 0.4 * beat) * edge);
+	o = over(o, mix(hot.rgb, lit.rgb, 0.2), mesh * v * (0.12 + 0.4 * beat) * edge);
 	// the scan line, falling from the beat on
 	float sy = since * size.y * 2.6;
 	float tail = (sy - p.y) / 150.0;
 	float scan = step(0.0, tail) * pow(clamp(1.0 - tail, 0.0, 1.0), 3.0);
-	o = over(o, mix(hot.rgb, lit.rgb, 0.6), scan * 0.13 * edge * step(sy, size.y + 150.0));
+	o = over(o, mix(hot.rgb, lit.rgb, 0.3), scan * 0.16 * edge * step(sy, size.y + 150.0));
 
 	// the slab
 	float h = half_h * slab;
@@ -69,15 +72,15 @@ void fragment() {
 		if (along < in_front) {
 			float s = fract((p.x + p.y * LEAN + t * 70.0 * (up * 2.0 - 1.0)) / 46.0);
 			float stripe = smoothstep(0.0, 0.03, s) - smoothstep(0.5, 0.53, s);
-			vec3 c = mix(vec3(0.05, 0.02, 0.0), lit.rgb * (0.82 + 0.35 * beat), stripe);
+			vec3 c = mix(vec3(0.03, 0.0, 0.0), mix(tint.rgb, lit.rgb, 0.3 * beat), stripe);
 			// (white-hot where it is still running in)
-			c = mix(c, vec3(1.0, 0.95, 0.75), smoothstep(160.0, 0.0, in_front - along) * step(tape, 0.999));
+			c = mix(c, lit.rgb, smoothstep(160.0, 0.0, in_front - along) * step(tape, 0.999));
 			o = over(o, c, 0.86);
 		}
 	}
 	// a hairline inside and outside
 	float hair = 1.0 - smoothstep(0.6, 1.4, min(abs(d - h - 1.0), abs(d - h - th - 9.0)));
-	o = over(o, mix(hot.rgb, lit.rgb, beat), hair * step(0.02, slab));
+	o = over(o, mix(hot.rgb, lit.rgb, 0.7 * beat), hair * step(0.02, slab));
 
 	COLOR = vec4(o.rgb, o.a * COLOR.a);
 }
