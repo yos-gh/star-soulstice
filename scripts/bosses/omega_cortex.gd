@@ -39,6 +39,7 @@ extends BossBase
 ## come as cages; the eye opens longer: four gaze strikes (every other one
 ## ahead of where the ship is heading), a wide needle fan and the vortex.
 
+const Sight := preload("res://scripts/sight.gd")
 const MarkedStrikes := preload("res://scripts/bosses/marked_strikes.gd")
 const INFO := {
 	"name": "OMEGA CORTEX", "role": "boss",
@@ -93,6 +94,7 @@ const BLADE_R := 1.6
 const BLADE_LOOP := [Vector3(-3.25, 0, 0.0), Vector3(-8.5, 0, 3.0), Vector3(-12.5, 0, 10.0), Vector3(-9.5, 0, 17.5), Vector3(-2.0, 0, 16.5), Vector3(-2.8, 0, 7.0)]
 ## discharge: marked, then struck
 const BOLT_LOCK := 0.7
+const SIGHT_HW := 0.42  # the arcs' marked lanes
 const BOLT_LIVE := 0.25
 ## the vortex (seconds into the open eye): the drag and the NOVA's lock-on,
 ## the NOVA flying out and halting, then the eye draws its bullets back
@@ -135,6 +137,7 @@ var pull_vis := 0.0  # how strongly the drag is shown (fades in and out)
 var pull_ring := 0.0
 var arcs: MeshInstance3D
 var arc_mesh: ImmediateMesh
+var sight: Sight
 var arc_tris: Array = []  # [p, color, uv] collected for this frame's arcs
 var center := Vector3.ZERO
 var phase := 0  # 0 enter, 1 A, 2 OVERDRIVE, 3 dying
@@ -214,6 +217,8 @@ func setup(g: Game) -> void:
 		_arc_mat = ShaderMaterial.new()
 		_arc_mat.shader = load("res://shaders/lightning.gdshader")
 		_arc_mat.render_priority = 2
+	sight = Sight.new()
+	add_child(sight)
 	arc_mesh = ImmediateMesh.new()
 	arcs = MeshInstance3D.new()
 	arcs.mesh = arc_mesh
@@ -836,11 +841,11 @@ func _mark_net(nt: Dictionary) -> void:
 		if a.dead or b.dead:
 			ws.append({})
 			continue
-		game.warn(a, dur, Game.Warn.MOVE, a.radius, {"laser": PackedVector3Array([a.position, b.position])}, first)
+		game.warn(a, dur, Game.Warn.MOVE, a.radius, {"laser": PackedVector3Array([a.position, b.position])}, first, true, dur - ARC_WARN)
 		ws.append(game.warnings[game.warnings.size() - 1])
 		first = false
 	if not nt["cage"] and not (ms[1] as Enemy).dead:
-		game.warn(ms[1], dur, Game.Warn.MOVE, (ms[1] as Enemy).radius, null, false, false)
+		game.warn(ms[1], dur, Game.Warn.MOVE, (ms[1] as Enemy).radius, null, false, false, dur - ARC_WARN)
 	nt["w"] = ws
 
 
@@ -918,12 +923,12 @@ func _tick_bolts(dt: float) -> void:
 
 # ------------------------------------------------------------ drawing
 
-## The arcs between mines and the discharges: a thin flickering line while
-## marked, a jagged bolt with a glow round it while live.
+## The arcs between mines and the discharges: a lane filling while marked
+## (Sight), a jagged bolt with a glow round it while live.
 func _draw_arcs() -> void:
 	arc_mesh.clear_surfaces()
 	arc_tris.clear()
-	var tm := game.time
+	sight.begin()
 	if pull_vis > 0.0 and game.player.alive:
 		_tractor(pull_vis)
 	for nt: Dictionary in nets:
@@ -939,7 +944,8 @@ func _draw_arcs() -> void:
 			if a.dead or b.dead:
 				continue
 			if st_n == 1:
-				_zap(a.position, b.position, 0.07, 0.45 + 0.25 * sin(tm * 70.0 + j), j, 0.1)
+				var t := float(nt["t"])
+				sight.lock(a.position, b.position, SIGHT_HW, t / ARC_WARN, ARC_WARN - t)
 			else:
 				_zap(a.position, b.position, 0.55, 0.35, j, 0.25)
 				_zap(a.position, b.position, ARC_HW, 1.0, j, 0.25)
@@ -952,11 +958,12 @@ func _draw_arcs() -> void:
 		for ln: Array in lines:
 			j += 1
 			if t < BOLT_LOCK:
-				_zap(ln[0], ln[1], 0.06, 0.4 + 0.3 * sin(tm * 80.0 + j), j + 7, 0.12)
+				sight.lock(ln[0], ln[1], SIGHT_HW, t / BOLT_LOCK, BOLT_LOCK - t)
 			else:
 				var fade := clampf((BOLT_LOCK + BOLT_LIVE - t) / BOLT_LIVE, 0.0, 1.0)
 				_zap(ln[0], ln[1], 0.7, 0.4 * fade, j + 7, 0.35)
 				_zap(ln[0], ln[1], 0.26, fade, j + 7, 0.35)
+	sight.finish()
 	if arc_tris.is_empty():
 		return
 	arc_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)

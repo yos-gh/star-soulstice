@@ -34,6 +34,7 @@ extends BossBase
 ## with bigger iron volleys, double gazes and all the guns up. It shuts its
 ## eyes and lets the ground move on after LIFE seconds.
 
+const Sight := preload("res://scripts/sight.gd")
 const INFO := {
 	"name": "GORGON", "role": "mid",
 	"desc": "クレーターの段々の台の上に組まれた剥き出しの機械の要塞（スターソルジャーのデライラ風）：真ん中の背骨と横桁と周りの桁の格子、横桁の両端の四角い装甲の筐体に目が 1 つずつ（核：それぞれ別の耐久）。背骨の根元の中央砲台と、台のまわりの 8 つのトーチカの砲台も壊せる。目と中央砲台の手前には何も置かない（下からショットが届く）。地上にあるのでスクロールといっしょに来て、真上でスクロールを止める（来る間は目の上のシャッターが閉じている）。目は自機を追う。目玉の極太レーザー（大技）：細い照準が自機を少し先読みして画面の端まで追い、止まるとビームの幅の帯になって点滅し、ビームが焼く。2 つの目で 1 本は自機、1 本は自機の向かう側。1 周おきに 2 本のビームが扇形に薙ぐ（薙ぐ範囲を薄く、奥の縁に矢印）。中央砲台から重エネルギーの爆弾（撃ち落とせないがショットは通る。導火線が点滅する）がはじけて物理弾の輪に。目から針弾の扇。トーチカから砲台が 4 基ずつ交代でせり上がって針弾の 3 方向（近いと撃てない）。壊された砲台のトーチカはしばらくして新しい砲台を上げる（砲台はエネルギーを多めに落とし、撃っていた弾もエネルギーに変わる：この戦いのホーミングの補給）。2 つの目を TWIN_WINDOW 秒以内に壊すと TWIN BREAK のボーナスでそのまま撃破（第 3 形態の 5 方向の前の斜めのショット：目はそのために左右に広く離してある。またはホーミング）。片目だけ壊すと残りの目が DEATH STARE：ビームが出たまま数秒自機を追い、壊れた筐体から物理弾が渦を巻き、残った砲台が全部上がる。両目が残ったまま砲台をトーチカの数だけ壊すか時間で WRATH：毎周の薙ぎ払いが広く、鉄球が増え、2 本の照準と全砲台。時間が来ると目を閉じて地面ごと流れ去る",
@@ -110,6 +111,7 @@ var silos: Array[Dictionary] = []
 ## t, ang, a0, a1, side, warn}
 var beams: Array[Dictionary] = []
 var beam_mesh: ImmediateMesh
+var sight: Sight
 var beam_mi: MeshInstance3D
 var center := Vector3.ZERO
 var rest_z := 0.0
@@ -178,6 +180,8 @@ func setup(g: Game) -> void:
 	hull = MeshInstance3D.new()
 	hull.mesh = Vox.get_mesh("gorgon_hull")
 	add_child(hull)
+	sight = Sight.new()
+	add_child(sight)
 	beam_mesh = ImmediateMesh.new()
 	beam_mi = MeshInstance3D.new()
 	beam_mi.mesh = beam_mesh
@@ -622,7 +626,7 @@ func _beams(dt: float) -> void:
 					game.flash_a = maxf(game.flash_a, 0.1)
 					# the autopilot keeps off it while it burns (no sound)
 					var to: Dictionary = {"sector": [o, b["ang"], b["a1"]], "hw": BEAM_HW} if b["kind"] == "sweep" else {"laser": _beam_pts(o, b["ang"])}
-					game.warn(e, dur, Game.Warn.MOVE, e.radius, to, false)
+					game.warn(e, dur, Game.Warn.MOVE, e.radius, to, false, true, dur)
 					b["warn"] = game.warnings[game.warnings.size() - 1]
 			"fire":
 				if defeated:
@@ -659,43 +663,49 @@ func _charge_fx(e: Enemy) -> void:
 		game.fx.sprite(e.hit_pos + off, -off * 2.0, 0.45, 0.12, 0.15, BEAM_COL, 0.0)
 
 
-## The beams just over the plane: a thin flickering sight while one follows
-## the ship, a faint band as wide as the beam with a bright line in it once
-## it holds still (blinking just before), the beam itself (a white core in
-## a pink glow, flickering) and its fading. A sweep is marked by its sector
-## (faint), its first line (the band) and its last (dim), with chevrons
-## streaming along the far edge the way it will go.
+## The beams just over the plane, and before them their sights (Sight): a
+## fine line while one follows the ship, a lane as wide as the beam once it
+## holds still. A sweep is marked by its sector (what is left of it stays
+## marked while it burns), its first line (the lane) and its last (dim).
 func _draw_beams() -> void:
 	beam_mesh.clear_surfaces()
-	if beams.is_empty():
+	sight.begin()
+	_draw_sights()
+	sight.finish()
+	if not beams.any(func(b: Dictionary) -> bool: return b["state"] == "fire" or b["state"] == "fade"):
 		return
 	beam_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for b in beams:
-		var e: Enemy = b["eye"]
-		var o := e.hit_pos
+		var o := (b["eye"] as Enemy).hit_pos
 		var t: float = b["t"]
 		match b["state"]:
-			"track":
-				_line(o, b["ang"], 0.07, 0.42 + 0.18 * sin(game.time * 70.0 + float(b["side"])))
-			"lock":
-				var blink := t > 0.15 or int(t * 40.0) % 2 == 0
-				if b["kind"] == "sweep":
-					_fan(o, b["a0"], b["a1"], 0.4)
-					_line(o, b["a1"], 0.06, 0.45)
-					_chevrons(o, b["a0"], b["a1"])
-				_line(o, b["ang"], BEAM_HW, 0.16)
-				if blink:
-					_line(o, b["ang"], 0.13, 1.0)
 			"fire":
 				var w := BEAM_HW * (1.0 + 0.07 * sin(game.time * 55.0))
-				if b["kind"] == "sweep":
-					_fan(o, b["ang"], b["a1"], 0.22)
 				_line(o, b["ang"], w * 1.6, 0.4)
 				_line(o, b["ang"], w, 1.0)
 			"fade":
 				var f := clampf(t / FADE_T, 0.0, 1.0)
 				_line(o, b["ang"], BEAM_HW * (0.4 + 0.6 * f), f)
 	beam_mesh.surface_end()
+
+
+func _draw_sights() -> void:
+	for b in beams:
+		var o := (b["eye"] as Enemy).hit_pos
+		var t: float = b["t"]
+		var sweep: bool = b["kind"] == "sweep"
+		match b["state"]:
+			"track":
+				sight.track(o, _beam_end(o, b["ang"]))
+			"lock":
+				var f := 1.0 - t / float({"aim": AIM_LOCK, "sweep": SWEEP_LOCK, "stare": STARE_LOCK}[b["kind"]])
+				if sweep:
+					sight.fan(o, _rim(o, b["a0"], b["a1"]), f)
+					sight.track(o, _beam_end(o, b["a1"]), 0.6)
+				sight.lock(o, _beam_end(o, b["ang"]), BEAM_HW, f, t)
+			"fire":
+				if sweep:
+					sight.fan(o, _rim(o, b["ang"], b["a1"]), 1.0, 0.7)
 
 
 ## One ribbon from o heading `ang` to past the bottom, `w` either side.
@@ -715,36 +725,12 @@ func _seg(p0: Vector3, p1: Vector3, w: float, a: float) -> void:
 		beam_mesh.surface_add_vertex(q[0])
 
 
-## The sector between two headings, faint (its glow only: UV.y off the
-## middle of the ribbon profile).
-func _fan(o: Vector3, a0: float, a1: float, a: float) -> void:
-	var col := Color(BEAM_COL.r, BEAM_COL.g, BEAM_COL.b, a)
-	var n := 10
-	var q0 := o + Vector3(0, 0.36, 0)
-	for k in n:
-		var p1 := _beam_end(o, lerp_angle(a0, a1, float(k) / n)) + Vector3(0, 0.36, 0)
-		var p2 := _beam_end(o, lerp_angle(a0, a1, float(k + 1) / n)) + Vector3(0, 0.36, 0)
-		for q: Vector3 in [q0, p1, p2]:
-			beam_mesh.surface_set_color(col)
-			beam_mesh.surface_set_uv(Vector2(0, 0.14))
-			beam_mesh.surface_add_vertex(q)
-
-
-## Chevrons streaming along a sweep's far edge, from a0 toward a1.
-func _chevrons(o: Vector3, a0: float, a1: float) -> void:
-	var span := wrapf(a1 - a0, -PI, PI)
-	var reach := (game.field_bottom - 1.5 - o.z)
-	var steps := 5
-	var ph := fmod(game.time * 1.6, 1.0)
-	for k in steps:
-		var f := (k + ph) / steps
-		var ang := a0 + span * f
-		var dir := Vector3(cos(ang), 0, sin(ang))
-		var tip := o + dir * (reach / maxf(dir.z, 0.3))
-		var along := Vector3(-dir.z, 0, dir.x) * signf(span)  # the way it sweeps
-		var a := 0.9 * sin(f * PI)
-		_seg(tip - along * 0.9 + dir * 0.9, tip, 0.11, a)
-		_seg(tip - along * 0.9 - dir * 0.9, tip, 0.11, a)
+## Points round the far side of the sector between two headings.
+func _rim(o: Vector3, a0: float, a1: float) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	for k in 13:
+		pts.append(_beam_end(o, lerp_angle(a0, a1, k / 12.0)))
+	return pts
 
 
 # ------------------------------------------------------------ guns

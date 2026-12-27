@@ -27,6 +27,7 @@ extends Enemy
 ## they are on the screen.
 ## params: x, z, arm, deg, turn
 
+const Sight := preload("res://scripts/sight.gd")
 const INFO := {
 	"name": "SATELLITE", "category": "small",
 	"desc": "衛星軌道兵器（ステージ 5 の宇宙）：自分では動けず、スクロールに乗って流れてきて、通りがかりに撃つ。太陽電池の翼をトラスで張った剥き出しの機械。組み合わせで自機を追い込む。gatling：予兆（ロックオン、砲身が回り出す）のあと、これまでにない速さで小さなエネルギー弾を連射し、狙いを自機へ振っていく（横へ振り切るか岩の陰へ）。間をおいて、自機より上にいるうちはもう一度。lance：レーザーの発射器。ビームの線に予兆（細くちらつく照準、ビームの幅の帯、最後に点滅）を出し、まっすぐなビームを画面の端まで、衛星が画面の中ほどへ下りるまで焼き続け、そのあいだゆっくり回る（ゆっくりなので回る向きの予兆はなし）。扉のように並べる：片側の高いところを蝶番に、ビームは上のほうで水平に近く現れ（出てすぐ不意に当たることはない）、下へじわじわ振り下ろして自機を片側へ寄せ、そこでガトリングが待つ。両側から閉じて下の真ん中の袋へ追い込む並べ方、時間差で反対側の扉が来る並べ方も。急いで 1 機壊すか、岩の陰へ。どちらも画面の上の端にかかるところでロックオンし、画面に入るとすぐ撃つ。岩があるとそこで止まる。岩は gatling の弾も止める。体当たりあり",
@@ -67,6 +68,7 @@ var shot_t := 0.0
 var shot_k := 0
 var beam: MeshInstance3D
 var beam_mesh: ImmediateMesh
+var sight: Sight
 var beam_warn: Dictionary = {}
 var ang := PI / 2.0  # where the lance points (PI/2 = down the screen)
 var turn := 0.0  # rad/s, + = clockwise on the screen
@@ -99,6 +101,8 @@ func _build() -> void:
 			_beam_mat = ShaderMaterial.new()
 			_beam_mat.shader = load("res://shaders/lightning.gdshader")
 			_beam_mat.render_priority = 2
+		sight = Sight.new()
+		add_child(sight)
 		beam_mesh = ImmediateMesh.new()
 		beam = MeshInstance3D.new()
 		beam.mesh = beam_mesh
@@ -191,7 +195,7 @@ func _lance(dt: float) -> void:
 				# on until the satellite has drifted off the screen
 				var v := maxf(_drift(), 1.0)
 				beam_t = maxf((game.field_bottom + BEAM_OUT - position.z) / v - TRACK_T - LOCK_T, BEAM_MIN)
-				game.warn(self, TRACK_T + LOCK_T + beam_t, Game.Warn.MOVE, radius, _bot_mark())
+				game.warn(self, TRACK_T + LOCK_T + beam_t, Game.Warn.MOVE, radius, _bot_mark(), true, true, beam_t)
 				beam_warn = game.warnings[game.warnings.size() - 1]
 				game.sfx.play("slam")
 		1:
@@ -248,30 +252,29 @@ func _on_beam(from: Vector3, to: Vector3, pp: Vector3) -> bool:
 	return Vector2(pp.x - c.x, pp.z - c.z).length() < BEAM_HW + Player.HIT_R
 
 
-## The beam (in local space, just over the plane): the flickering sight,
-## then the band with the bright line in it (blinking at the end); then the
-## beam itself (it turns slowly: the turn needs no warning).
+## The beam (in local space, just over the plane), and before it its sight
+## (Sight): the fine line, then the lane filling (the beam turns slowly: the
+## turn needs no warning).
 func _draw_beam() -> void:
 	beam_mesh.clear_surfaces()
-	if phase != 1 and phase != 2:
+	sight.begin()
+	if phase == 1:
+		var p := _beam_pts()
+		if phase_t < TRACK_T:
+			sight.track(p[0], p[1])
+		else:
+			sight.lock(p[0], p[1], BEAM_HW, (phase_t - TRACK_T) / LOCK_T, TRACK_T + LOCK_T - phase_t)
+	sight.finish()
+	if phase != 2:
 		return
 	beam_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var pts := _beam_pts()
 	var a := pts[0] - position
 	var b := pts[1] - position
-	if phase == 1:
-		if phase_t < TRACK_T:
-			_seg(a, b, 0.06, 0.4 + 0.2 * sin(game.time * 70.0))
-		else:
-			var left := TRACK_T + LOCK_T - phase_t
-			_seg(a, b, BEAM_HW, 0.16)
-			if left > 0.15 or int(left * 40.0) % 2 == 0:
-				_seg(a, b, 0.1, 1.0)
-	else:
-		var w := BEAM_HW * (1.0 + 0.08 * sin(game.time * 60.0))
-		var f := clampf((beam_t - phase_t) / 0.2, 0.0, 1.0)
-		_seg(a, b, w * 1.6, 0.4 * f)
-		_seg(a, b, w, f)
+	var w := BEAM_HW * (1.0 + 0.08 * sin(game.time * 60.0))
+	var f := clampf((beam_t - phase_t) / 0.2, 0.0, 1.0)
+	_seg(a, b, w * 1.6, 0.4 * f)
+	_seg(a, b, w, f)
 	beam_mesh.surface_end()
 
 

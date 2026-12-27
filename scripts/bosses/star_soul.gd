@@ -38,6 +38,7 @@ extends BossBase
 ##              down it while rings of shells roll off the star
 ## A quiet moment while it changes form: it can be hit then too.
 
+const Sight := preload("res://scripts/sight.gd")
 const MarkedStrikes := preload("res://scripts/bosses/marked_strikes.gd")
 
 const INFO := {
@@ -148,6 +149,7 @@ var traces: Array[Dictionary] = []  # {pts, t}: what a mandala stroke leaves
 var spires: Array[Dictionary] = []
 var fx_mi: MeshInstance3D
 var fx_mesh: ImmediateMesh
+var sight: Sight
 var lances: MarkedStrikes
 var phase := 0  # 0 enter, 1 OBELISK, 2 PRISM, 3 SOULSTICE, 4 dying
 var st := 0.0
@@ -249,6 +251,8 @@ func setup(g: Game) -> void:
 		_beam_mat = ShaderMaterial.new()
 		_beam_mat.shader = load("res://shaders/lightning.gdshader")
 		_beam_mat.render_priority = 2
+	sight = Sight.new()
+	add_child(sight)
 	fx_mesh = ImmediateMesh.new()
 	fx_mi = MeshInstance3D.new()
 	fx_mi.mesh = fx_mesh
@@ -873,7 +877,7 @@ func _drop_spire(s: Dictionary) -> void:
 ## `burn`), announced on `node`; with `trace` it leaves a faint line behind.
 func _beam(pts: PackedVector3Array, lock: float, burn: float, node: Enemy, sound: bool, trace := false) -> void:
 	beams.append({"pts": pts, "t": 0.0, "lock": lock, "burn": burn, "hw": BEAM_HW, "trace": trace})
-	game.warn(node, lock + burn, Game.Warn.MOVE, 0.8, {"laser": pts}, sound)
+	game.warn(node, lock + burn, Game.Warn.MOVE, 0.8, {"laser": pts}, sound, true, burn)
 
 
 ## A beam strung between motes i and j (out at their posts), on past both.
@@ -1038,32 +1042,26 @@ func _on_beam(from: Vector3, to: Vector3, pp: Vector3, hw: float) -> bool:
 
 
 ## Everything it draws flat on the field (just over the plane): the marks
-## where spires will come up (white, closing in), the traces a mandala
-## leaves, and every beam: the flickering sight, then the band with the
-## bright line in it (blinking at the end), then the beam.
+## where spires will come up (closing in) and the sight of every beam (the
+## fine line, then the lane filling: Sight), the traces a mandala leaves,
+## and the beams.
 func _draw() -> void:
 	fx_mesh.clear_surfaces()
-	if beams.is_empty() and traces.is_empty() and spires.is_empty():
+	sight.begin()
+	_draw_sights()
+	sight.finish()
+	if beams.is_empty() and traces.is_empty():
 		return
 	var any := false
 	fx_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var white := Color(1, 1, 1)
-	for s: Dictionary in spires:
-		var t := float(s["t"])
-		var delay := float(s["delay"])
-		if t >= delay:
-			continue
-		any = true
-		var f := t / delay
-		var at: Vector3 = s["at"]
-		var r: float = s["r"]
-		_diamond(at, r, 0.07, 0.75, white)
-		_diamond(at, r * lerpf(2.0, 1.0, f * f), 0.05, 0.3 + 0.5 * f, white)
 	for tr: Dictionary in traces:
 		any = true
 		var pts: PackedVector3Array = tr["pts"]
 		_seg(pts[0], pts[1], 0.08, 0.5 * (1.0 - float(tr["t"]) / TRACE), BEAM_COL)
 	for b: Dictionary in beams:
+		if float(b["t"]) < float(b["lock"]):
+			continue
 		any = true
 		var pts: PackedVector3Array = b["pts"]
 		var t := float(b["t"])
@@ -1072,34 +1070,38 @@ func _draw() -> void:
 		for i in pts.size() - 1:
 			var p0 := pts[i]
 			var p1 := pts[i + 1]
-			if t < minf(SIGHT, lock):
-				_seg(p0, p1, 0.06, 0.45 + 0.25 * sin(game.time * 70.0), white)
-			elif t < lock:
-				var left := lock - t
-				_seg(p0, p1, hw, 0.16, BEAM_COL)
-				if left > 0.15 or int(left * 40.0) % 2 == 0:
-					_seg(p0, p1, 0.1, 1.0, white)
-			else:
-				var w := hw * (1.0 + 0.08 * sin(game.time * 60.0))
-				var f := clampf((lock + float(b["burn"]) - t) / 0.2, 0.0, 1.0) * clampf((t - lock) / 0.06 + 0.3, 0.0, 1.0)
-				var col := BEAM_COL if hw < 1.0 else BEAM_COL.lerp(CoreModels.FIRE, 0.7)
-				_seg(p0, p1, w * 1.6, 0.35 * f, col)
-				_seg(p0, p1, w * 1.05, f, col)
-				if hw >= 1.0:
-					# a wide beam: its edges drawn, so its reach is plain
-					var side := Vector3(-(p1 - p0).z, 0, (p1 - p0).x).normalized() * hw
-					_seg(p0 + side, p1 + side, 0.12, f, white)
-					_seg(p0 - side, p1 - side, 0.12, f, white)
+			var w := hw * (1.0 + 0.08 * sin(game.time * 60.0))
+			var f := clampf((lock + float(b["burn"]) - t) / 0.2, 0.0, 1.0) * clampf((t - lock) / 0.06 + 0.3, 0.0, 1.0)
+			var col := BEAM_COL if hw < 1.0 else BEAM_COL.lerp(CoreModels.FIRE, 0.7)
+			_seg(p0, p1, w * 1.6, 0.35 * f, col)
+			_seg(p0, p1, w * 1.05, f, col)
+			if hw >= 1.0:
+				# a wide beam: its edges drawn, so its reach is plain
+				var side := Vector3(-(p1 - p0).z, 0, (p1 - p0).x).normalized() * hw
+				_seg(p0 + side, p1 + side, 0.12, f, white)
+				_seg(p0 - side, p1 - side, 0.12, f, white)
 	if not any:
 		# (a surface must hold something)
 		_seg(Vector3.ZERO, Vector3(0.01, 0, 0), 0.0, 0.0, white)
 	fx_mesh.surface_end()
 
 
-func _diamond(at: Vector3, r: float, w: float, a: float, col: Color) -> void:
-	var c := [Vector3(r, 0, 0), Vector3(0, 0, r), Vector3(-r, 0, 0), Vector3(0, 0, -r)]
-	for i in 4:
-		_seg(at + c[i], at + c[(i + 1) % 4], w, a, col)
+func _draw_sights() -> void:
+	for s: Dictionary in spires:
+		if float(s["t"]) < float(s["delay"]):
+			sight.diamond(s["at"], s["r"], float(s["t"]) / float(s["delay"]))
+	for b: Dictionary in beams:
+		var pts: PackedVector3Array = b["pts"]
+		var t := float(b["t"])
+		var lock := float(b["lock"])
+		if t >= lock:
+			continue
+		var fine := minf(SIGHT, lock)
+		for i in pts.size() - 1:
+			if t < fine:
+				sight.track(pts[i], pts[i + 1])
+			else:
+				sight.lock(pts[i], pts[i + 1], b["hw"], (t - fine) / maxf(lock - fine, 0.01), lock - t)
 
 
 func _seg(p0: Vector3, p1: Vector3, w: float, a: float, c: Color) -> void:

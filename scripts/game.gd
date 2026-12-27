@@ -111,7 +111,7 @@ var stage_no := 1
 var title_def: StageDef  # the first stage: the title screen flies over it
 var enemies: Array[Enemy] = []
 var bosses: Array[BossBase] = []  # mid-bosses and bosses on the field
-var warnings: Array = []  # {node, t, dur, kind, r, to} (see warn)
+var warnings: Array = []  # {node, t, dur, kind, r, to, bot, live} (see warn)
 var delayed: Array = []  # {node, t, fn} (see warn_then)
 var bot: Bot
 var viewer: Viewer
@@ -1302,15 +1302,19 @@ func _automation(dt: float) -> void:
 
 ## Every dangerous attack is announced before it happens (unbreakable
 ## shots, charges, the mid-boss's and boss's big moves):
-##   - a white lock-on reticle spins in and closes on the attacker, with a
-##     fuse bar counting down and a blink just before the attack (drawn by
-##     the HUD); charges and big moves get doubled corners
+##   - a sight closes on the attacker with a dial or fuse running out, from
+##     ice through amber to red, white just before the attack (guides.gd,
+##     drawn by the HUD): round for aimed shots, square brackets and a tag
+##     with the seconds left for charges and big moves
 ##   - the attacker pulses white, quickening
-##   - a charge also streams chevrons toward its target
+##   - the ground it will cover is marked: a flight line, a circle, a lane
+##     (beams mark their own on the field: sight.gd)
 ##   - a short rising tone
 ## Breakable shells are never announced: they are the low-threat fodder.
-func warn(node: Node3D, dur: float, kind: int, radius := 1.0, to: Variant = null, sound := true, bot := true) -> void:
-	warnings.append({"node": node, "t": dur, "dur": dur, "kind": kind, "r": radius, "to": to, "bot": bot})
+## For the last `live` seconds of `dur` the attack is already running (a beam
+## that burns, a spin): the guides count down to its start, then stay red.
+func warn(node: Node3D, dur: float, kind: int, radius := 1.0, to: Variant = null, sound := true, bot := true, live := 0.0) -> void:
+	warnings.append({"node": node, "t": dur, "dur": dur, "kind": kind, "r": radius, "to": to, "bot": bot, "live": live})
 	if node is Enemy:
 		var e := node as Enemy
 		e.warn_t = dur

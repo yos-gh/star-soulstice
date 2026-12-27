@@ -257,8 +257,8 @@ static func _fx(d: StageDef) -> Array:
 		["SPEAR SHOCKWAVE", "shockwave", 1.5, "スピアを出した時の輪"],
 		["SCORE POPUPS", "popup", 1.5, "得点表示（通常と大）"],
 		["BULLETS TO ENERGY", "cancel", 2.5, "撃破で、その敵の弾がエネルギーに変わる"],
-		["TELEGRAPH  SHOT", "warn_shot", 2.0, "予兆：消せない弾の前"],
-		["TELEGRAPH  MOVE", "warn_move", 2.0, "予兆：突進や大技の前（二重の括弧と矢印）"],
+		["TELEGRAPH  SHOT", "warn_shot", 2.0, "予兆：消せない弾の前（丸い照準。残り時間の目盛りが減り、四方の山形が締まる）"],
+		["TELEGRAPH  MOVE", "warn_move", 2.0, "予兆：突進や大技の前（四隅の枠、残り秒数の札、狙う先まで満ちていく線）"],
 	]:
 		out.append({"name": e[0], "type": "fx", "fx": e[1], "every": e[2], "desc": e[3], "stage": d, "scroll": 0.0 if e[1] == "tiles" else Game.SCROLL})
 	return out
@@ -269,7 +269,7 @@ static func _bullets(d: StageDef) -> Array:
 	for e: Array in [["SHELL  ROUND", Bullets.SHELL, Bullets.ROUND], ["SHELL  NEEDLE", Bullets.SHELL, Bullets.NEEDLE],
 			["ORB  ROUND", Bullets.ORB, Bullets.ROUND], ["ORB  NEEDLE", Bullets.ORB, Bullets.NEEDLE], ["HEAVY", Bullets.HEAVY, Bullets.ROUND], ["IRON  SLUG", Bullets.IRON, Bullets.ROUND], ["SHELL  SPLITTING", Bullets.SHELL, -1], ["HEAVY  SPLITTING", Bullets.HEAVY, -1], ["TETHERED  RETURNING", Bullets.IRON, -2]]:
 		out.append({"name": e[0], "type": "bullets", "bkind": e[1], "shape": e[2], "stage": d,
-			"desc": ("大きな弾がはじけて物理弾の輪になる（ボス）。はじける弾には導火線：十字の継ぎ目と輪が、はじけるまでだんだん速く点滅する" if e[2] == -1 else "戻ってくる弾（OMEGA CORTEX の NOVA）：中の抜けた輪で、撃った所へ光の糸でつながっている。広がって止まり、引き戻される") if e[2] < 0 else ["物理弾：撃ち落とせる。自機のショットを遮る", "エネルギー弾：スピアか撃破でしか消えない", "重エネルギー弾：スピアでも消えない", "鉄の弾丸（ボス）：細長い弾でまっすぐ速く飛ぶ。撃ち落とせず、スピアでも消えず、自機のショットを遮る"][e[1]]})
+			"desc": ("大きな弾がはじけて物理弾の輪になる（ボス）。はじける弾には導火線：芯のまわりの目盛りが減っていき、十字がはじけるまでだんだん速く点滅する" if e[2] == -1 else "戻ってくる弾（OMEGA CORTEX の NOVA）：歯のある中の抜けた輪が回り、撃った所へ光の糸でつながっている。広がって止まり、引き戻される") if e[2] < 0 else ["物理弾：青くて中が暗い（回る三枚刃の輪、小さいものは逆に回るレンズ）。撃ち落とせる。自機のショットを遮る", "エネルギー弾：桃色で芯が白熱（炎を引く渦の玉、太さの脈打つ針）。スピアか撃破でしか消えない", "重エネルギー弾：紅の炎の輪と、逆に回る切れた輪。スピアでも消えない", "鉄の弾丸（ボス）：施条の光る紫の鋼が回りながらまっすぐ速く飛ぶ。撃ち落とせず、スピアでも消えず、自機のショットを遮る"][e[1]]})
 	return out
 
 

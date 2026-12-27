@@ -26,6 +26,7 @@ extends RefCounted
 
 enum { LANCE, LOB }
 
+const Sight := preload("res://scripts/sight.gd")
 const SPEED := 9.0  # how fast a LANCE sight follows (the ship flies 17)
 const SHELL_SPEED := 3.4
 const TRAIL := 12  # trail points of a lance
@@ -48,6 +49,7 @@ var peak := 6.0  # LOB: how high it arcs
 var sights: Array[Dictionary] = []
 var lines: MeshInstance3D
 var line_mesh: ImmediateMesh
+var sight: Sight
 
 
 func _init(g: Game, b: BossBase, kind: int, colour: Color, model := "") -> void:
@@ -72,6 +74,8 @@ func _init(g: Game, b: BossBase, kind: int, colour: Color, model := "") -> void:
 	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lines.extra_cull_margin = 16384.0
 	b.add_child(lines)
+	sight = Sight.new()
+	b.add_child(sight)
 
 
 ## Marks a spot on the ship (or `off` from it) for a shot from `src` (plus
@@ -120,6 +124,7 @@ func clear() -> void:
 			(s["m"] as Node3D).queue_free()
 	sights.clear()
 	line_mesh.clear_surfaces()
+	sight.begin()
 
 
 func _spot(off: Vector3) -> Vector3:
@@ -208,32 +213,38 @@ func _burst(p: Vector3, shells: int) -> void:
 	game.sfx.play("exp_m")
 
 
-## The lines of sight (LANCE), dotted so they never read as a beam: dashes
-## marching toward the sight while it follows the ship, still and brighter
-## once it holds, fading as the lance flies; and the lances themselves, a
-## tapering ribbon with a bright diamond head.
+## The lines of sight (LANCE; Sight, never a filled lane, so they never read
+## as a beam): dim while the sight follows the ship, bright once it holds,
+## fading as the lance flies; and the lances themselves, a tapering ribbon
+## with a bright diamond head.
 func _draw() -> void:
 	line_mesh.clear_surfaces()
-	if sights.is_empty() or style != LANCE:
-		return
-	line_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	sight.begin()
+	if style == LANCE:
+		_draw_lances()
+	sight.finish()
+
+
+func _draw_lances() -> void:
 	var go := track_t + lock_t
-	var k := 0
+	var open := false
 	for s: Dictionary in sights:
-		k += 1
 		var t: float = s["t"]
 		var from := (s["from"] as Vector3) if s.has("from") else _source(s)
-		from.y = 0.6
-		var to := (s["a"] as Enemy).position + Vector3(0, 0.36, 0)
+		var to := (s["a"] as Enemy).position
 		if t < track_t:
-			_dashes(from, to, 0.06, 0.55, fmod(game.time * 6.0 + k * 0.37, 1.0))
+			sight.track(from, to, 0.6)
 		elif t < go:
-			_dashes(from, to, 0.1, 1.0, 0.0)
+			sight.track(from, to, 1.0)
 		else:
 			var f := clampf((t - go) / fly_t, 0.0, 1.0)
-			_dashes(from, to, 0.06, 0.5 * (1.0 - f), 0.0)
+			sight.track(from, to, 0.6 * (1.0 - f))
+			if not open:
+				line_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+				open = true
 			_lance(s, f)
-	line_mesh.surface_end()
+	if open:
+		line_mesh.surface_end()
 
 
 func _lance(s: Dictionary, f: float) -> void:
@@ -271,28 +282,6 @@ func _lance(s: Dictionary, f: float) -> void:
 	_v(c, Vector2(0, 0.5), tail)
 	_v(c, Vector2(0.5, 1), hp + sd)
 	_v(c, Vector2(0.5, 0), hp - sd)
-
-
-## Dashes 0.5 long, 0.6 apart, from p0 to p1, shifted `phase` of a step on.
-func _dashes(p0: Vector3, p1: Vector3, w: float, alpha: float, phase: float) -> void:
-	var len := p0.distance_to(p1)
-	var d := (p1 - p0) / maxf(len, 0.01)
-	var k := (phase - 1.0) * 1.1
-	var c := Color(col.r, col.g, col.b, clampf(alpha, 0.0, 1.0))
-	while k < len:
-		var a := maxf(k, 0.0)
-		var b := minf(k + 0.5, len)
-		if b > a:
-			var q0 := p0 + d * a
-			var q1 := p0 + d * b
-			var s := Vector3(-d.z, 0, d.x).normalized() * w
-			_v(c, Vector2(0, 0), q0 - s)
-			_v(c, Vector2(0, 1), q0 + s)
-			_v(c, Vector2(0, 1), q1 + s)
-			_v(c, Vector2(0, 0), q0 - s)
-			_v(c, Vector2(0, 1), q1 + s)
-			_v(c, Vector2(0, 0), q1 - s)
-		k += 1.1
 
 
 func _v(c: Color, uv: Vector2, p: Vector3) -> void:

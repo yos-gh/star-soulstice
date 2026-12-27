@@ -458,7 +458,7 @@ func _spin(dt: float) -> void:
 				spin = "go"
 				spin_t = 0.0
 				yaw = 0.0
-				game.warn(hub, SPIN_T, Game.Warn.MOVE, 3.0, {"r": SPIN_R}, false)
+				game.warn(hub, SPIN_T, Game.Warn.MOVE, 3.0, {"r": SPIN_R}, false, true, SPIN_T)
 				game.shake(0.6)
 		"go":
 			var f := clampf(spin_t / SPIN_T, 0.0, 1.0)

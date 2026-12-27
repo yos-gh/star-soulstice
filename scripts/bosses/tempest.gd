@@ -22,6 +22,7 @@ extends BossBase
 ## sways harder. It leaves after a while; shot down, its rotors die and it
 ## goes down burning.
 
+const Sight := preload("res://scripts/sight.gd")
 const INFO := {
 	"name": "TEMPEST", "role": "mid",
 	"desc": "嵐を操る浮遊ステーション：4 基の揚力ローターが X 字の骨組みで真ん中の嵐の発生機（弱点）を支え、3 本の避雷塔（碍子の柱）を持つ。塔が充電すると稲妻の道筋（塔から自機を通って下端まで）が予兆として出て、充電のあいだ自機を少し先読みして追い、止まった直後に雷が落ちる（止まったら線から出る）。雷は頻繁で、2 本の塔が同時に落とすこともある（1 本は自機、1 本は自機の向かう側）。ローターの下から雹（物理弾）の柱が 2 基ずつ真下へ降る（撃ち抜けるし、柱の間にいてもよい）。発生機から狙いの針弾と物理弾の扇。合間に短い静かな間。装甲はローターと船体の後ろだけで、下から発生機を撃てる。塔を全部壊すと SUPERCELL：発生機が雷を 3 本に分けて 1 周に 3 回落とし（1 本は自機、2 本はその両脇）、雹は 4 基とも、隙間のある物理弾の輪を吹き出し、揺れが大きくなる。時間が来ると去る",
@@ -60,6 +61,7 @@ var rotor_spin := 1.0
 ## state (track, lock, strike, fade), t}
 var bolts: Array[Dictionary] = []
 var bolt_mesh: ImmediateMesh
+var sight: Sight
 var bolt_mi: MeshInstance3D
 var center := Vector3.ZERO
 var rest_z := 0.0
@@ -118,6 +120,8 @@ func setup(g: Game) -> void:
 		hull.add_child(r)
 		r.position = o + Vector3(0, -0.15, 0)
 		rotors.append(r)
+	sight = Sight.new()
+	add_child(sight)
 	bolt_mesh = ImmediateMesh.new()
 	bolt_mi = MeshInstance3D.new()
 	bolt_mi.mesh = bolt_mesh
@@ -386,7 +390,7 @@ func _bolts(dt: float) -> void:
 					game.shake(0.35)
 					game.flash_a = maxf(game.flash_a, 0.12)
 					# the bot keeps off the line while it burns
-					game.warn(node, STRIKE_T, Game.Warn.MOVE, node.radius, {"laser": b["pts"]}, false)
+					game.warn(node, STRIKE_T, Game.Warn.MOVE, node.radius, {"laser": b["pts"]}, false, true, STRIKE_T)
 					var pts: PackedVector3Array = b["pts"]
 					for k in range(1, pts.size(), 2):
 						game.fx.spark(pts[k] + Vector3(0, 0.4, 0), BOLT_COL, 2, 0.4)
@@ -411,31 +415,35 @@ func _on_bolt(pts: PackedVector3Array, p: Vector3) -> bool:
 
 
 ## The bolts as ribbons just over the plane: striking (and fading), and
-## before that as laser sights straight down their paths (the HUD marks
-## only the mast): a thin flickering line while the path follows the ship,
-## then, held still, a bright line in a faint band as wide as the bolt,
-## blinking just before it strikes.
+## before that as sights straight down their paths (Sight; the HUD marks
+## only the mast): a fine line while the path follows the ship, then, held
+## still, a lane as wide as the bolt, filling till it strikes.
 func _draw_bolts() -> void:
 	bolt_mesh.clear_surfaces()
-	if bolts.is_empty():
+	sight.begin()
+	_draw_sights()
+	sight.finish()
+	if not bolts.any(func(b: Dictionary) -> bool: return b["state"] == "strike" or b["state"] == "fade"):
 		return
 	bolt_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for b in bolts:
 		var pts: PackedVector3Array = b["pts"]
-		var sight := PackedVector3Array([pts[0], pts[pts.size() - 1]])
 		match b["state"]:
-			"track":
-				_ribbon(sight, 0.07, 0.42 + 0.18 * sin(game.time * 70.0 + float(b["side"]) * 3.0))
-			"lock":
-				_ribbon(sight, BOLT_R, 0.16)
-				var t: float = b["t"]
-				if t > 0.15 or int(t * 40.0) % 2 == 0:
-					_ribbon(sight, 0.13, 1.0)
 			"strike":
 				_ribbon(pts, 0.75, 1.0)
 			"fade":
 				_ribbon(pts, 0.5, float(b["t"]) / FADE_T)
 	bolt_mesh.surface_end()
+
+
+func _draw_sights() -> void:
+	for b in bolts:
+		var pts: PackedVector3Array = b["pts"]
+		var t: float = b["t"]
+		if b["state"] == "track":
+			sight.track(pts[0], pts[pts.size() - 1])
+		elif b["state"] == "lock":
+			sight.lock(pts[0], pts[pts.size() - 1], BOLT_R, 1.0 - t / LOCK_T, t)
 
 
 ## One ribbon down `pts`, `w` either side, faded to `a`.
