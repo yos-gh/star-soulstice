@@ -507,7 +507,7 @@ func _emit_fx(what: String) -> void:
 		"energy":
 			game.items.burst_energy(at, 14.0)
 		"alert":
-			game.alert.open(entry["kind"], float(entry["every"]) - 0.7, entry.get("italic", BossAlert.ITALIC))
+			game.alert.open(entry["kind"], float(entry["every"]) - 0.7)
 		"warn_shot", "warn_move":
 			if dummy == null or not is_instance_valid(dummy):
 				dummy = game.spawn_part(null, "swirl" if what == "warn_shot" else "rammer", 0.9)

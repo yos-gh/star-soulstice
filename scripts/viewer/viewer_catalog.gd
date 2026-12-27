@@ -265,9 +265,6 @@ static func _fx(d: StageDef) -> Array:
 		var mid: bool = Bosses.info(kind)["role"] == "mid"
 		out.append({"name": "%s  %s" % ["CAUTION" if mid else "WARNING", Bosses.title(kind)], "type": "fx", "fx": "alert", "kind": kind, "every": (BossAlert.MID_T if mid else 5.3) + 0.7, "stage": d,
 			"desc": "%sが来る前の警告" % ("中ボス" if mid else "ボス")})
-	# the first boss's again with the words the other way, to compare
-	out.append({"name": "WARNING  %s" % ("UPRIGHT" if BossAlert.ITALIC else "ITALIC"), "type": "fx", "fx": "alert", "kind": "star_cortex", "italic": not BossAlert.ITALIC, "every": 6.0, "stage": d,
-		"desc": "見比べ用：警告の文字の傾きを、いまの設定と逆にしたもの"})
 	return out
 
 
