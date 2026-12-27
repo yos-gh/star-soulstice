@@ -6,7 +6,7 @@ extends MeshInstance3D
 ##   track  still following the ship: a fine line of running dashes with
 ##          range ticks across it
 ##   lock   held still: a lane exactly as wide as what is coming, edged and
-##          hatched, filling from its source as the wait runs out; amber
+##          banded, filling from its source as the wait runs out; amber
 ##          turning red, all white the moment before
 ##   fan    the sector a beam will sweep, bands running round it
 ##   diamond  a spot something will come up at, a second one closing on it

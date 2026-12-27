@@ -68,11 +68,11 @@ void fragment() {
 		col = mix(col, white, in_(r, 0.27 + 0.04 * sin(ph * 6.0), 0.12));
 	} else if (style == 3) {
 		vec2 q = vec2(cos(ph) * p.x + sin(ph) * p.y, cos(ph) * p.y - sin(ph) * p.x);
-		e = length(vec2(q.x / 0.97, q.y / 0.52));
+		e = length(vec2(q.x / 0.97, q.y / 0.64));
 		// the light runs round its rim, out to one tip and then the other
 		float tip = smoothstep(0.15, 0.85, abs(q.x));
 		col = mix(col, mix(c * 0.9, white, tip * tip), line(e, 0.68, 0.24));
-		col = mix(col, white, in_(length(q), 0.2, 0.1));
+		col = mix(col, white, in_(length(q), 0.27, 0.1));
 	} else if (style == 7) {
 		float w = 0.62 + 0.3 * abs(cos(ph));
 		float y = d.y;
@@ -86,14 +86,14 @@ void fragment() {
 		// a spindle: it swells and thins as it goes
 		float w = 0.84 + 0.14 * sin(ph * 2.0);
 		float y = d.y - 0.22;  // the thickest part, a little toward the head
-		float prof = y > 0.0 ? sqrt(max(1.0 - y / 0.78, 0.0)) : pow(max(1.0 + y / 1.22, 0.0), 0.75);
+		float prof = y > 0.0 ? sqrt(max(1.0 - y * y / 0.61, 0.0)) : pow(max(1.0 + y / 1.22, 0.0), 0.55);
 		float x = p.x / max(w * prof, 0.001);
 		e = abs(x);
 		float stripe = fract(d.y * 1.8 + x * 0.28 + ph / TAU * 2.0);
 		vec3 body = mix(c * 0.45, c * 1.5, smoothstep(-1.0, 0.2, d.y));
 		body = mix(body, c * 0.22, in_(abs(stripe - 0.5), 0.17, 0.08));
 		col = mix(col, body, in_(e, 0.86, 0.2));
-		col = mix(col, white, in_(abs(x), 0.42, 0.2) * smoothstep(-0.55, 0.25, d.y));
+		col = mix(col, white, in_(abs(x), 0.56, 0.2) * smoothstep(-0.6, 0.1, d.y));
 	} else if (style == 5) {
 		// tongues of flame swept round one way, a broken ring the other
 		float s = fract((a + ph) / TAU * 7.0 - r * 0.8);
@@ -152,8 +152,8 @@ void fragment() {
 		// inside, two arms of light wound round the heart, turning
 		float arm = fract((a - ph * 2.0) / TAU * 2.0 + r * 1.3);
 		vec3 inner = mix(c * 0.25, white, smoothstep(0.35, 0.95, arm));
-		col = mix(col, inner, in_(r, 0.47, 0.06));
-		col = mix(col, white, in_(r, 0.24, 0.08));
+		col = mix(col, inner, in_(r, 0.49, 0.05));
+		col = mix(col, white, in_(r, 0.31, 0.08));
 	}
 	if (cust.z > 0.0) {
 		// the fuse: a dial running out round the heart, and a cross in it

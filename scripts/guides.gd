@@ -210,8 +210,8 @@ static func _part(pts: PackedVector2Array, a: float, b: float) -> PackedVector2A
 
 
 ## Where something lands or sweeps round: the circle it will reach, a disc
-## filling out to it, slanted hatching through it, chevrons closing in from
-## outside and a broken ring turning round it.
+## filling out to it, chevrons closing in from outside and a broken ring
+## turning round it.
 static func _impact(ci: CanvasItem, g: Game, at: Vector3, r: float, f: float, c: Color) -> void:
 	var pt := func(p: Vector3) -> Vector2: return g.camera.unproject_position(at + p)
 	var ring := func(rr: float, a0: float, a1: float) -> PackedVector2Array:
@@ -231,15 +231,6 @@ static func _impact(ci: CanvasItem, g: Game, at: Vector3, r: float, f: float, c:
 		ci.draw_colored_polygon(core, Color(c, c.a * 0.16))
 		core.append(core[0])
 		ci.draw_polyline(core, Color(c, c.a * 0.7), 1.2, true)
-	# the hatching: chords along the overlay's slant, drifting across
-	var along := Vector3(Ui.LEAN, 0, -1).normalized()
-	var across := Vector3(-along.z, 0, along.x)
-	var gap := maxf(0.55, r / 5.0)
-	var o := -r + fmod(g.time * 0.9, gap)
-	while o < r:
-		var h := sqrt(maxf(r * r - o * o, 0.0))
-		ci.draw_line(pt.call(across * o - along * h), pt.call(across * o + along * h), Color(c, c.a * 0.2), 1.5, true)
-		o += gap
 	Ui.stroke(ci, ring.call(r, 0.0, TAU), c, 1.8)
 	for k in 3:
 		var a := g.time * 1.4 + TAU * k / 3.0
@@ -271,7 +262,7 @@ static func _lane(ci: CanvasItem, g: Game, lane: PackedVector3Array, hw: float, 
 	ci.draw_colored_polygon(PackedVector2Array([pt.call(0.0, -1.0), pt.call(0.0, 1.0), pt.call(l, 1.0), pt.call(l, -1.0)]), Color(c, c.a * 0.06))
 	if front > 0.1:
 		ci.draw_colored_polygon(PackedVector2Array([pt.call(0.0, -1.0), pt.call(0.0, 1.0), pt.call(front, 1.0), pt.call(front, -1.0)]), Color(c, c.a * 0.1))
-	# V bands, their arms on the overlay's slant
+	# V bands
 	var rise := hw * Ui.LEAN
 	var gap := 2.6
 	var band := 0.9
