@@ -225,7 +225,7 @@ func _typed(parts: Array, y: float, fs: int, t0: float, a: float, rate := 48.0) 
 		if n < 0:
 			break
 	if n < 0:
-		draw_rect(Rect2(x + 3.0, -fs * 0.4, fs * 0.5, fs * 0.8), Color(RED, a))
+		draw_rect(Rect2(x + 3.0, -fs * 0.4, fs * 0.5, fs * 0.8), Color(YELLOW if mid else RED, a))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
