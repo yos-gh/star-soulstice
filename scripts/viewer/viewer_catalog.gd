@@ -269,7 +269,7 @@ static func _bullets(d: StageDef) -> Array:
 	for e: Array in [["SHELL  ROUND", Bullets.SHELL, Bullets.ROUND], ["SHELL  NEEDLE", Bullets.SHELL, Bullets.NEEDLE],
 			["ORB  ROUND", Bullets.ORB, Bullets.ROUND], ["ORB  NEEDLE", Bullets.ORB, Bullets.NEEDLE], ["HEAVY", Bullets.HEAVY, Bullets.ROUND], ["IRON  SLUG", Bullets.IRON, Bullets.ROUND], ["SHELL  SPLITTING", Bullets.SHELL, -1], ["HEAVY  SPLITTING", Bullets.HEAVY, -1], ["TETHERED  RETURNING", Bullets.IRON, -2]]:
 		out.append({"name": e[0], "type": "bullets", "bkind": e[1], "shape": e[2], "stage": d,
-			"desc": ("大きな弾がはじけて物理弾の輪になる（ボス）。はじける弾には導火線：芯のまわりの目盛りが減っていき、十字がはじけるまでだんだん速く点滅する" if e[2] == -1 else "戻ってくる弾（OMEGA CORTEX の NOVA）：歯のある中の抜けた輪が回り、撃った所へ光の糸でつながっている。広がって止まり、引き戻される") if e[2] < 0 else ["物理弾：青くて中が暗い（回る三枚刃の輪、小さいものは逆に回るレンズ）。撃ち落とせる。自機のショットを遮る", "エネルギー弾：桃色で芯が白熱（炎を引く渦の玉、太さの脈打つ針）。スピアか撃破でしか消えない", "重エネルギー弾：紅の炎の輪と、逆に回る切れた輪。スピアでも消えない", "鉄の弾丸（ボス）：施条の光る紫の鋼が回りながらまっすぐ速く飛ぶ。撃ち落とせず、スピアでも消えず、自機のショットを遮る"][e[1]]})
+			"desc": ("大きな弾がはじけて物理弾の輪になる（ボス）。はじける弾には導火線：芯のまわりの目盛りが減っていき、十字がはじけるまでだんだん速く点滅する" if e[2] == -1 else "戻ってくる弾（OMEGA CORTEX の NOVA）：歯のある中の抜けた輪が回り、撃った所へ光の糸でつながっている。広がって止まり、引き戻される") if e[2] < 0 else ["物理弾：青くて中が暗い（回る三枚刃の輪、小さいものは逆に回るレンズ）。撃ち落とせる。自機のショットを遮る", "エネルギー弾：桃色で芯が白熱（縁が波打ち、芯から光の輪が広がる玉。光の脈が先端から後ろへ流れる棒）。スピアか撃破でしか消えない", "重エネルギー弾：紅の炎の輪と、逆に回る切れた輪。スピアでも消えない", "鉄の弾丸（ボス）：施条の光る紫の鋼が回りながらまっすぐ速く飛ぶ。撃ち落とせず、スピアでも消えず、自機のショットを遮る"][e[1]]})
 	return out
 
 

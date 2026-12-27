@@ -13,8 +13,9 @@ extends Node3D
 ##          end over end the other way; a needle is a barbed dart.
 ##   ORB    energy: cannot be shot; only the Spear aura or killing its
 ##          shooter removes it. The small fighters' and turrets' aimed shots,
-##          always announced (Game.warn). A pearl trailing a flame, or a
-##          needle that swells and thins with a stripe screwing down it.
+##          always announced (Game.warn). A pearl with a rippling edge, rings
+##          running out of its heart, or a blunt rod with pulses running down
+##          it from nose to tail.
 ##   HEAVY  big energy ball (boss): not even the Spear erases it. A flower
 ##          of crimson flame, beads turning against it.
 ##   IRON   big armoured slug (boss): cannot be shot or erased by the Spear,
@@ -47,8 +48,8 @@ const SMALL := 0.82
 ## The looks (the shader's styles): width of the drawing, length / width, and
 ## how fast it turns (rad/s).
 enum { PEARL, ROTOR, DRILL, LENS, SPINDLE, BLOOM, HOOP, DART }
-const WIDTH := [1.6, 1.12, 2.1, 1.45, 0.76, 1.95, 1.85, 0.85]
-const LONG := [1.0, 1.0, 1.5, 1.0, 2.6, 1.0, 1.0, 2.1]
+const WIDTH := [1.02, 1.12, 2.1, 1.45, 0.82, 1.95, 1.85, 0.85]
+const LONG := [1.0, 1.0, 1.5, 1.0, 2.45, 1.0, 1.0, 2.1]
 const SPIN := [5.0, 5.5, 9.0, -8.0, 7.0, 2.2, 2.6, 9.0]
 ## How high each is drawn over the plane: small and fast over big and slow.
 const LAYER := [0.36, 0.32, 0.31, 0.33, 0.37, 0.3, 0.3, 0.34]

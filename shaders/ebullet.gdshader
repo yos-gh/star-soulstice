@@ -13,8 +13,8 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, alpha_to_co
 //     3 lens    a thin ellipse, tumbling end over end
 //     7 dart    a barbed head, rolling along its flight
 //   unbreakable (pink to violet, solid: a white-hot heart)
-//     0 pearl   a ball trailing a flame, a crescent circling in it
-//     4 needle  a spindle that swells and thins, a stripe screwing down it
+//     0 pearl   a ball with a rippling outline, rings running out of its heart
+//     4 needle  a blunt rod, pulses of light running down it, nose to tail
 //     5 bloom   (HEAVY) a flower of flame, a ring of beads turning against it
 //     2 drill   (IRON) a rifled steel slug, turning about its flight
 //     6 hoop    (tethered: it will come back) a hollow toothed ring, a bead
@@ -83,17 +83,19 @@ void fragment() {
 		col = mix(col, deep, in_(e, 0.5, 0.15) * step(-0.1, y));
 		col = mix(col, white, in_(abs(p.x), 0.12, 0.08) * smoothstep(-0.8, 0.5, y));
 	} else if (style == 4) {
-		// a spindle: it swells and thins as it goes
-		float w = 0.84 + 0.14 * sin(ph * 2.0);
+		// a blunt rod, and pulses of light running down it from the nose to
+		// the tail: arrowheads, bright in front (the way they run) and
+		// fading behind; the outline bulges as each one passes
 		float y = d.y - 0.22;  // the thickest part, a little toward the head
-		float prof = y > 0.0 ? sqrt(max(1.0 - y * y / 0.61, 0.0)) : pow(max(1.0 + y / 1.22, 0.0), 0.55);
+		float prof = y > 0.0 ? sqrt(max(1.0 - y * y / 0.61, 0.0)) : pow(max(1.0 + y / 1.22, 0.0), 0.5);
+		float beat = ph / TAU * 2.0;
+		float w = 0.92 + 0.06 * cos((d.y * 1.15 + beat) * TAU);
 		float x = p.x / max(w * prof, 0.001);
 		e = abs(x);
-		float stripe = fract(d.y * 1.8 + x * 0.28 + ph / TAU * 2.0);
-		vec3 body = mix(c * 0.45, c * 1.5, smoothstep(-1.0, 0.2, d.y));
-		body = mix(body, c * 0.22, in_(abs(stripe - 0.5), 0.17, 0.08));
-		col = mix(col, body, in_(e, 0.86, 0.2));
-		col = mix(col, white, in_(abs(x), 0.56, 0.2) * smoothstep(-0.6, 0.1, d.y));
+		float pulse = 1.0 - fract(d.y * 1.15 + e * 0.3 + beat);
+		vec3 body = mix(c * 0.75, pale, smoothstep(0.35, 0.95, pulse));
+		col = mix(col, body, in_(e, 0.87, 0.14));
+		col = mix(col, white, in_(e, 0.2 + 0.5 * smoothstep(0.1, 0.9, pulse), 0.16) * smoothstep(-0.95, -0.5, d.y));
 	} else if (style == 5) {
 		// tongues of flame swept round one way, a broken ring the other
 		float s = fract((a + ph) / TAU * 7.0 - r * 0.8);
@@ -137,23 +139,12 @@ void fragment() {
 			e = 2.0;
 		}
 	} else {
-		// the ball in the middle of the quad (where it hits); behind it a
-		// flame of three tongues, the middle one leaping and falling back
-		float back = max(-p.y, 0.0);
-		float reach = 0.86 + 0.12 * sin(ph * 3.0);
-		float w = 0.58 * pow(max(1.0 - back / reach, 0.0), 0.8);
-		float lick = 0.5 + 0.5 * cos(p.x * 14.0 + sin(ph * 2.0) * 0.8);
-		float flame = abs(p.x) / max(w, 0.001) + (1.0 - lick) * smoothstep(0.35, 0.8, back) * 0.9;
-		e = r / 0.58;
-		if (back > 0.0) {
-			e = min(e, flame);
-		}
-		col = mix(col, mix(c * 1.6, c * 0.5, back), in_(e, 0.92, 0.2));
-		// inside, two arms of light wound round the heart, turning
-		float arm = fract((a - ph * 2.0) / TAU * 2.0 + r * 1.3);
-		vec3 inner = mix(c * 0.25, white, smoothstep(0.35, 0.95, arm));
-		col = mix(col, inner, in_(r, 0.49, 0.05));
-		col = mix(col, white, in_(r, 0.31, 0.08));
+		// rings of light running out of a beating heart, the outline
+		// rippling round it in five soft lobes
+		e = r / (0.91 + 0.06 * sin(a * 5.0 + ph));
+		float ring = fract(r * 2.1 - ph / TAU * 2.0);
+		col = mix(col, mix(c * 0.6, pale, smoothstep(0.2, 0.9, ring)), in_(e, 0.9, 0.1));
+		col = mix(col, white, in_(r, 0.46 + 0.07 * sin(ph * 2.0), 0.14));
 	}
 	if (cust.z > 0.0) {
 		// the fuse: a dial running out round the heart, and a cross in it
