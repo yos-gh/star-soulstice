@@ -245,6 +245,12 @@ func _step_boss(dt: float) -> void:
 func _draw_shade() -> void:
 	var w := size.x
 	Ui.fade(shade, Rect2(0, 0, w, 58), Color(Ui.INK, 0.72), Color(Ui.INK, 0.0))
+	if boss_id != 0:
+		# deeper while a boss's gauge is up: its machinery is right behind
+		var k := clampf(boss_t * 2.0, 0.0, 1.0)
+		Ui.fade(shade, Rect2(0, 0, w, 40), Color(Ui.INK, 0.0), Color(Ui.INK, 0.62 * k))
+		shade.draw_rect(Rect2(0, 40, w, 36), Color(Ui.INK, 0.62 * k))
+		Ui.fade(shade, Rect2(0, 76, w, 34), Color(Ui.INK, 0.62 * k), Color(Ui.INK, 0.0))
 	Ui.fade(shade, Rect2(0, size.y - 74.0, w, 74), Color(Ui.INK, 0.0), Color(Ui.INK, 0.8))
 
 
@@ -269,7 +275,7 @@ func _draw_top() -> void:
 		var st := game.stage
 		var fight := st.phase != "waves"
 		Ui.text(c, Vector2(x0, 15), "BOSS" if fight else "WAVE %d/%d" % [clampi(st.wi + 1, 0, st.wave_count()), st.wave_count()], 10, Ui.AMBER if fight else Ui.ICE)
-		Ui.text(c, Vector2(x0, 32), "%d:%04.1f" % [int(game.stage_t / 60.0), fmod(game.stage_t, 60.0)], 10, Ui.STEEL)
+		Ui.text(c, Vector2(x0, 32), "%d:%04.1f" % [int(game.stage_t / 60.0), fmod(game.stage_t, 60.0)], 10, Ui.STEEL.lightened(0.3))
 		var f := 1.0 if fight else float(st.wi) / maxf(st.wave_count(), 1)
 		c.draw_rect(Rect2(x0, 41, x1 - x0, 1), Color(Ui.STEEL, 0.4))
 		c.draw_rect(Rect2(x0, 40.5, (x1 - x0) * f, 2), Ui.AMBER if fight else Ui.CYAN)
@@ -462,7 +468,7 @@ func _draw_boss() -> void:
 	for i in n:
 		var b := bars[i]
 		var r := Rect2(x + i * (w + gap), y, w * opened, h)
-		c.draw_rect(r.grow(2.0), Color(Ui.INK, 0.6))
+		c.draw_rect(r.grow(2.0), Color(Ui.INK, 0.85))
 		var s := float(b["shown"])
 		var col: Color = gd["color"]
 		if s < 0.25:
@@ -478,4 +484,4 @@ func _draw_boss() -> void:
 		# the edge being cut away
 		if s > 0.0 and float(b["hit"]) > 0.0:
 			c.draw_rect(Rect2(fr.end.x - 2.0, y - 2.0, 3.0, h + 4.0), Color(1, 1, 1, b["hit"]))
-	Ui.text(c, Vector2(x, y + h + 17.0), gd["name"], 11, Color(gd["name_color"], opened), HORIZONTAL_ALIGNMENT_LEFT, true)
+	Ui.text(c, Vector2(x, y + h + 17.0), gd["name"], 12, Color((gd["name_color"] as Color).lerp(Color.WHITE, 0.4), opened), HORIZONTAL_ALIGNMENT_LEFT, true)
