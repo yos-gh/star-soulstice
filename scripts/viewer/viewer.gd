@@ -506,6 +506,8 @@ func _emit_fx(what: String) -> void:
 					fx.sprite(q + Vector3(0, 0.4, 0), Vector3.ZERO, 0.8, 0.2, 0.2, Color(0.5, 1.0, 0.6), 0.0))
 		"energy":
 			game.items.burst_energy(at, 14.0)
+		"alert":
+			game.alert.open(entry["kind"], float(entry["every"]) - 0.7)
 		"warn_shot", "warn_move":
 			if dummy == null or not is_instance_valid(dummy):
 				dummy = game.spawn_part(null, "swirl" if what == "warn_shot" else "rammer", 0.9)

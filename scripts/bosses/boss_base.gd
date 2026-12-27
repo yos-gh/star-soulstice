@@ -5,7 +5,8 @@ extends Node3D
 ## node; hits on a part go through on_hit (which may change the damage) and
 ## a part's death through on_part_killed. Each boss is a script in
 ## scripts/bosses/ listed in Bosses, with an INFO constant:
-##   name   shown in the CAUTION message, the gauge and the viewer
+##   name   shown in the alert, the gauge and the viewer
+##   alert  [before, after] the alert's words around the name (BossAlert)
 ##   role   "mid" or "boss"
 ##   desc   one line for the viewer
 ##   demos  [[label, skip], ...] viewer shortcuts (see viewer_skip)

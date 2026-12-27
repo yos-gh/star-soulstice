@@ -83,7 +83,7 @@ func _draw() -> void:
 
 func _messages(sz: Vector2) -> void:
 	var g := game
-	if g.msg_t <= 0.0:
+	if g.msg_t <= 0.0 or g.alert.on:
 		return
 	var a := clampf(g.msg_t * 2.0, 0.0, 1.0)
 	if g.msg_warning:

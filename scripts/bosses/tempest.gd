@@ -25,6 +25,7 @@ extends BossBase
 const Sight := preload("res://scripts/sight.gd")
 const INFO := {
 	"name": "TEMPEST", "role": "mid",
+	"alert": ["THE STORM STATION", "IS CHARGING TO STRIKE"],
 	"desc": "嵐を操る浮遊ステーション：4 基の揚力ローターが X 字の骨組みで真ん中の嵐の発生機（弱点）を支え、3 本の避雷塔（碍子の柱）を持つ。塔が充電すると稲妻の道筋（塔から自機を通って下端まで）が予兆として出て、充電のあいだ自機を少し先読みして追い、止まった直後に雷が落ちる（止まったら線から出る）。雷は頻繁で、2 本の塔が同時に落とすこともある（1 本は自機、1 本は自機の向かう側）。ローターの下から雹（物理弾）の柱が 2 基ずつ真下へ降る（撃ち抜けるし、柱の間にいてもよい）。発生機から狙いの針弾と物理弾の扇。合間に短い静かな間。装甲はローターと船体の後ろだけで、下から発生機を撃てる。塔を全部壊すと SUPERCELL：発生機が雷を 3 本に分けて 1 周に 3 回落とし（1 本は自機、2 本はその両脇）、雹は 4 基とも、隙間のある物理弾の輪を吹き出し、揺れが大きくなる。時間が来ると去る",
 	"demos": [["FULL", ""], ["SUPERCELL", "B"]],
 }
@@ -290,7 +291,7 @@ func _supercell() -> void:
 	st = 0.0
 	cycle_t = 0.0
 	fired.clear()
-	game.show_msg("TEMPEST SUPERCELL", "", 1.2, true)
+	game.phase_msg("TEMPEST SUPERCELL", 1.2)
 	game.shake(0.8)
 
 

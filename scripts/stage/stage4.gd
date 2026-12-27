@@ -22,7 +22,6 @@ func _init() -> void:
 	title = "STAGE 4"
 	subtitle = "PLANETFALL"
 	boss = "behemoth"
-	boss_warning = ["WARNING", "A SIEGE ENGINE IS ROLLING OUT OF THE ARENA"]
 	scroll = 16.0
 	boss_scroll = 8.0
 	zako_fire = 2

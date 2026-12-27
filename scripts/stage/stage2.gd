@@ -13,7 +13,6 @@ func _init() -> void:
 	title = "STAGE 2"
 	subtitle = "ARMS FOUNDRY"
 	boss = "vulcan_press"
-	boss_warning = ["WARNING", "THE FOUNDRY PRESS IS COMING DOWN THE LINE"]
 	scroll = 18.0
 	boss_scroll = 10.0
 	first_area = "duct"

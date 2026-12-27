@@ -16,6 +16,7 @@ extends BossBase
 
 const INFO := {
 	"name": "OUROBOROS", "role": "mid",
+	"alert": ["THE ARMOURED TRAIN", "IS COILING AHEAD"],
 	"desc": "装甲列車：自機の前でとぐろを巻いて回り、車両が輪の外へ物理弾をまく。止まって予兆（線を示す）のあと、頭が自機のいた所を通って一直線に突っ込み（自機が最下部にいれば下端まで届く）、少し先で止まって自機と反対側へ回り込み戻る。車両は 1 両ずつ壊せる。車両を全部失うと発狂：速く小さくとぐろを巻き、頭から物理弾の輪、突進も早まる。頭を壊すと撃破",
 	"demos": [["FULL", ""], ["STRIKE", "strike"]],
 }
@@ -99,7 +100,7 @@ func on_part_killed(e: Enemy) -> void:
 		game.shake(0.4)
 		if cars.is_empty() and not berserk:
 			berserk = true
-			game.show_msg("OUROBOROS BERSERK", "", 1.2, true)
+			game.phase_msg("OUROBOROS BERSERK", 1.2)
 
 
 func _defeat() -> void:
