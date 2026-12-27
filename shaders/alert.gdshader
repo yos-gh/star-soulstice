@@ -1,9 +1,9 @@
 shader_type canvas_item;
 render_mode blend_mix, unshaded;
 // The wash behind a boss's alert (BossAlert), over the whole screen: edges
-// that burn red on every beat of the siren, a fine slanted mesh in them, a
+// that burn red on every beat of the siren, a fine mesh in them, a
 // scan line that falls with the beat, the dark slab behind the words with
-// slanted ends of light, and a hazard tape along each side of the slab.
+// blades of light running through it, and a hazard tape along each side of the slab.
 
 uniform vec2 size = vec2(960.0, 720.0);
 uniform float t = 0.0;
@@ -20,7 +20,6 @@ uniform vec4 deep : source_color = vec4(0.16, 0.0, 0.01, 1.0);
 uniform vec4 hot : source_color = vec4(1.0, 0.13, 0.05, 1.0);
 uniform vec4 tint : source_color = vec4(0.86, 0.05, 0.04, 1.0);  // the tapes
 uniform vec4 lit : source_color = vec4(1.0, 0.86, 0.8, 1.0);  // white-hot
-uniform float lean = 0.0;  // of the mesh and the blades of light
 
 const float LEAN = 0.5;  // of the tapes' stripes (Ui.LEAN)
 
@@ -39,8 +38,7 @@ void fragment() {
 	vec2 q = abs(UV - 0.5) * 2.0;
 	float v = pow(clamp(length(pow(q, vec2(2.4))), 0.0, 1.4), 1.6);
 	o = over(o, hot.rgb * (0.55 + 0.45 * beat), clamp(v * (0.22 + 0.5 * beat), 0.0, 0.8) * edge);
-	float lean_x = p.x + p.y * lean;
-	vec2 cell = abs(fract(vec2(lean_x, p.x * lean - p.y) / 22.0) - 0.5);
+	vec2 cell = abs(fract(p / 22.0) - 0.5);
 	float mesh = smoothstep(0.455, 0.49, max(cell.x, cell.y));
 	o = over(o, mix(hot.rgb, lit.rgb, 0.2), mesh * v * (0.12 + 0.4 * beat) * edge);
 	// the scan line, falling from the beat on
@@ -57,7 +55,7 @@ void fragment() {
 		vec3 c = mix(deep.rgb * (1.0 + 1.6 * beat), deep.rgb * 0.35, k);
 		c += hot.rgb * 0.05 * step(0.5, fract(p.y / 4.0));
 		// blades of light running through it both ways
-		float run = fract((lean_x - t * 520.0 * sign(p.y - mid_y)) / 460.0);
+		float run = fract((p.x - t * 520.0 * sign(p.y - mid_y)) / 460.0);
 		c += hot.rgb * 0.16 * smoothstep(0.62, 1.0, run) * smoothstep(0.1, 1.0, k);
 		o = over(o, c, slab_a);
 	}

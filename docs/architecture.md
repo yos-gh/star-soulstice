@@ -69,7 +69,7 @@ Stages ──> StageDef（stage1.gd …）
 
 1. `scripts/bosses/<名前>.gd` を作り、`extends BossBase` にする。
    - `INFO`：`name`（警告と体力ゲージの名前）、`alert`（登場時の警告文：名前の前と後の語句 `[前, 後]`。1 文になるように書く）、`role`（`mid` / `boss`）、`desc`、`demos`（閲覧モードの途中から再生：`[ラベル, 合図]`、合図は `viewer_skip` に渡る）。
-   - 登場時の警告は `scripts/boss_alert.gd`（`BossAlert`、下地は `shaders/alert.gdshader`、書体・傾き・色は `Ui`）：`game.alert.open(種類, 秒)`。ボスは全画面の WARNING、中ボスは細い帯の CAUTION。文字の傾きは `BossAlert.ITALIC`（閲覧モードに逆の設定も並ぶ）。警告のあいだに出た `show_msg` の表示は、警告が終わるまで待つ。閲覧モードでは FX の「WARNING …」「CAUTION …」。
+   - 登場時の警告は `scripts/boss_alert.gd`（`BossAlert`、下地は `shaders/alert.gdshader`、書体は `Ui`）：`game.alert.open(種類, 秒)`。ボスは全画面の赤い WARNING、中ボスは細い帯の黄色い CAUTION。文字は傾けない。警告のあいだに出た `show_msg` の表示は、警告が終わるまで待つ。閲覧モードでは FX の「WARNING …」「CAUTION …」。
    - 形態や攻撃が変わるときの表示は `game.phase_msg(文字, 秒)` で書く。いまは出さない設定（`Game.PHASE_MSGS` を `true` にすると全部戻る）。
    - 部位は `game.spawn_part(self, モデル名, 半径)` で作る（当たり判定は敵と同じ）。部位への被弾は `on_hit`、部位の撃破は `on_part_killed` に来る。
    - ボス・中ボスのコアと主力兵器は `game.boss_can_fire` で撃つ（自機が真上・真下にいても撃つ）。弾封じ（`can_fire`：自機のすぐ上下では撃たない）が効くのは GORGON の再生する砲台のような小さな砲台だけ。
