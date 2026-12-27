@@ -62,7 +62,7 @@ func open(k: String, secs: float) -> void:
 	game.msg_t = 0.0  # (the area's name does not show under it)
 	mat.set_shader_parameter("edge", 0.45 if mid else 1.0)
 	mat.set_shader_parameter("mid_y", _mid_y())
-	mat.set_shader_parameter("half_h", 56.0 if mid else 158.0)
+	mat.set_shader_parameter("half_h", _half())
 	mat.set_shader_parameter("tape_h", 12.0 if mid else 26.0)
 	mat.set_shader_parameter("slab_a", 0.55 if mid else 0.8)  # (a mid-boss comes into a fight going on)
 	mat.set_shader_parameter("deep", Color(0.1, 0.065, 0.0) if mid else Color(0.11, 0.0, 0.005))
@@ -113,6 +113,17 @@ func _open() -> float:
 
 func _ease(x: float) -> float:
 	return 1.0 - pow(1.0 - clampf(x, 0.0, 1.0), 3.0)
+
+
+## Half the height of the slab.
+func _half() -> float:
+	return 56.0 if mid else 158.0
+
+
+## Whether anything from `y0` to `y1` on the screen would run into the slab
+## and its tapes (the guides keep their tags out of it).
+func covers(y0: float, y1: float) -> bool:
+	return on and y1 > _mid_y() - _half() - 20.0 and y0 < _mid_y() + _half() + 20.0
 
 
 func _mid_y() -> float:
@@ -225,7 +236,7 @@ func _typed(parts: Array, y: float, fs: int, t0: float, a: float, rate := 48.0) 
 		if n < 0:
 			break
 	if n < 0:
-		draw_rect(Rect2(x + 3.0, -fs * 0.4, fs * 0.5, fs * 0.8), Color(RED, a))
+		draw_rect(Rect2(x + 3.0, -fs * 0.4, fs * 0.5, fs * 0.8), Color(YELLOW if mid else RED, a))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
