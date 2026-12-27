@@ -257,8 +257,8 @@ static func _fx(d: StageDef) -> Array:
 		["SPEAR SHOCKWAVE", "shockwave", 1.5, "スピアを出した時の輪"],
 		["SCORE POPUPS", "popup", 1.5, "得点表示（通常と大）"],
 		["BULLETS TO ENERGY", "cancel", 2.5, "撃破で、その敵の弾がエネルギーに変わる"],
-		["TELEGRAPH  SHOT", "warn_shot", 2.0, "予兆：消せない弾の前（丸い照準。残り時間の目盛りが減り、四方の山形が締まる）"],
-		["TELEGRAPH  MOVE", "warn_move", 2.0, "予兆：突進や大技の前（四隅の枠、残り秒数の札、狙う先まで満ちていく線）"],
+		["TELEGRAPH  SHOT", "warn_shot", 2.0, "予兆：消せない弾の前（丸い照準。残り時間の目盛りが 1 本ずつ消え、四方の山形が締まる）"],
+		["TELEGRAPH  MOVE", "warn_move", 2.0, "予兆：突進や大技の前（四隅の枠、残り秒数の札、通る幅に並ぶ山形、着く所の破線の円。光の投影なので、それ自体に当たりはない）"],
 	]:
 		out.append({"name": e[0], "type": "fx", "fx": e[1], "every": e[2], "desc": e[3], "stage": d, "scroll": 0.0 if e[1] == "tiles" else Game.SCROLL})
 	return out

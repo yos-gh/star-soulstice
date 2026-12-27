@@ -13,6 +13,7 @@ var game: Game
 var font: Font
 var gauges: HudGauges
 var title: TitleScreen
+var guides := Control.new()  # the attack guides, drawn as light: under the gauges
 var msg_age := 0.0  # since the message on screen came up
 var msg_seen := 0.0  # game.msg_t and game.time when last drawn
 var msg_clock := 0.0
@@ -24,6 +25,16 @@ func _ready() -> void:
 	font = Ui.font()
 	# slanted edges need it: polygons have no smoothing of their own
 	get_viewport().msaa_2d = Viewport.MSAA_4X
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	guides.material = add
+	guides.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	guides.show_behind_parent = true
+	guides.draw.connect(func() -> void:
+		if game.state != Game.State.TITLE:
+			Guides.draw(guides, game))
+	add_child(guides)
+	get_tree().process_frame.connect(guides.queue_redraw)
 	title = TitleScreen.new()
 	title.game = game
 	add_child(title)
@@ -51,7 +62,7 @@ func _draw() -> void:
 	if g.state == Game.State.TITLE:
 		_notice(sz)
 		return
-	Guides.draw(self, g)
+	Guides.tags(self, g)
 	if g.state == Game.State.VIEWER:
 		# the viewer draws its own panel; keep what the subject shows
 		_messages(sz)

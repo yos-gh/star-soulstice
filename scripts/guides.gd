@@ -1,16 +1,22 @@
 extends RefCounted
-## The attack guides of the overlay (see Game.warn), in the shared look (Ui):
-## drawn by the HUD from inside its _draw(). They say three things at a
-## glance: who is about to attack, when, and where it will land.
-##   who    SHOT (aimed bullets): a round sight, chevrons closing on it.
-##          MOVE (charges, big moves): square brackets with a second pair
-##          turning in, a slanted fuse and a tag with the seconds left
+## The attack guides of the overlay (see Game.warn), in the shared look (Ui).
+## They say three things at a glance: who is about to attack, when, and where
+## it will land.
+##   who    SHOT (aimed bullets): a round sight, a dial of ticks going out.
+##          MOVE (charges, big moves): four corners turning in, a dotted ring,
+##          and a tag with the seconds left on a slanted fuse
 ##   when   everything warms from ice through amber to red as the wait runs
 ##          out, whatever fills is full when it happens, and it all blinks
 ##          white just before
-##   where  the ground the attack will cover, at its true size: a flight line
-##          filling toward its target, a blast circle, a charge lane
-## Beams draw their own guide on the field (sight.gd).
+##   where  the ground the attack will cover, at its true size: a corridor of
+##          open arrowheads, a blast circle, a charge lane
+## Nothing here can hit, and it must look so (yos: solid lines read as things
+## with a body). So the guides are light thrown on the field, not objects:
+## added to the picture (the HUD's `guides` layer), no dark casing, hairlines
+## broken into dashes, fills that fade out inward, and marks that stand still
+## while a glow runs over them, so nothing seems to fly. Only the tags, which
+## are text, are drawn normally (tags()).
+## Beams draw their own guide on the field (sight.gd), the same way.
 ## Not a global class: preload it (see marked_strikes.gd).
 
 const LAST := 0.16  # seconds of white blinking before the attack
@@ -24,77 +30,129 @@ static func heat(f: float) -> Color:
 	return Ui.AMBER.lerp(Ui.RED, smoothstep(0.65, 0.92, f))
 
 
-static func draw(ci: CanvasItem, g: Game) -> void:
+## What a warning shows now: {} if nothing, else t (seconds until it starts;
+## below 0 it is running), f (0 to 1), c, at (world), sp (screen), off (its
+## place on screen is really off it), real, rpx, td (`to` as a dictionary).
+static func _read(ci: CanvasItem, g: Game, w: Dictionary) -> Dictionary:
+	var nd = w["node"]
+	if not is_instance_valid(nd):
+		return {}
+	var to = w["to"]
+	var td: Dictionary = to if to is Dictionary else {}
+	# (a "lane" is for the autopilot only, unless it is to be shown)
+	if td.has("lane") and not td.get("show", false):
+		return {}
 	var vs := ci.get_viewport_rect().size
-	var tags: Array[Vector2] = []
+	var live: float = w["live"]
+	var t := float(w["t"]) - live
+	var f := clampf(1.0 - t / maxf(float(w["dur"]) - live, 0.01), 0.0, 1.0)
+	var c := heat(f)
+	if t >= 0.0 and t < LAST:
+		c = Color(1, 1, 1, 1.0 if int(t * 40.0) % 2 == 0 else 0.45)
+	var at: Vector3 = (nd as Enemy).hit_pos if nd is Enemy else (nd as Node3D).global_position
+	var sp := g.camera.unproject_position(at)
+	var rpx := g.camera.unproject_position(at + Vector3(float(w["r"]), 0, 0)).x - sp.x
+	var real := sp
+	# an attacker still off screen (from behind or a side): its sight waits on
+	# that edge
+	var off := not Rect2(Vector2.ZERO, vs).has_point(sp)
+	if off:
+		sp = Vector2(clampf(sp.x, 56.0, vs.x - 56.0), clampf(sp.y, 56.0, vs.y - 76.0))
+	return {"t": t, "f": f, "c": c, "at": at, "sp": sp, "real": real, "off": off, "rpx": rpx, "td": td}
+
+
+static func draw(ci: CanvasItem, g: Game) -> void:
 	for w: Dictionary in g.warnings:
-		var nd = w["node"]
-		if not is_instance_valid(nd):
+		var q := _read(ci, g, w)
+		if q.is_empty():
 			continue
 		var to = w["to"]
-		var td: Dictionary = to if to is Dictionary else {}
-		# (a "lane" is for the autopilot only, unless it is to be shown)
-		if td.has("lane") and not td.get("show", false):
-			continue
-		var live: float = w["live"]
-		var t := float(w["t"]) - live  # until it starts; below 0 it is running
-		var f := clampf(1.0 - t / maxf(float(w["dur"]) - live, 0.01), 0.0, 1.0)
-		var c := heat(f)
-		if t >= 0.0 and t < LAST:
-			c = Color(1, 1, 1, 1.0 if int(t * 40.0) % 2 == 0 else 0.45)
-		var at: Vector3 = (nd as Enemy).hit_pos if nd is Enemy else (nd as Node3D).global_position
-		var sp := g.camera.unproject_position(at)
-		var rpx := g.camera.unproject_position(at + Vector3(float(w["r"]), 0, 0)).x - sp.x
-		# where it will land, under the sight
+		var td: Dictionary = q["td"]
+		var f: float = q["f"]
+		var c := _light(q["c"])
+		var at: Vector3 = q["at"]
+		var sp: Vector2 = q["sp"]
+		var rpx: float = q["rpx"]
 		if td.has("r"):
 			_impact(ci, g, at, float(td["r"]), f, c)
 		elif td.has("lane"):
 			_lane(ci, g, td["lane"], float(td["hw"]), f, c)
-		# an attacker still off screen (from behind or a side): its sight
-		# waits on that edge, with chevrons coming in from there
-		var off := not Rect2(Vector2.ZERO, vs).has_point(sp)
-		if off:
-			var real := sp
-			sp = Vector2(clampf(sp.x, 56.0, vs.x - 56.0), clampf(sp.y, 56.0, vs.y - 76.0))
-			var into := (sp - real).normalized()
+		if q["off"]:
+			# arrowheads coming in from where it is
+			var into := (sp - (q["real"] as Vector2)).normalized()
 			for k in 3:
-				var a := 0.25 + 0.75 * fposmod(k / 3.0 - g.time * 2.5, 1.0)
-				Ui.chevron(ci, sp - into * (rpx + 14.0 + k * 9.0), into, 7.0, Color(c, c.a * a))
+				_arrow(ci, sp - into * (rpx + 14.0 + (2 - k) * 9.0), into, 8.0, Color(c, c.a * _run(g, k / 3.0, 0.9)), 1.6)
 		var s := rpx * 1.2 + 8.0
 		if w["kind"] == Game.Warn.SHOT:
-			_shot(ci, g, sp, s, f, c)
+			_shot(ci, sp, s, f, c)
 			continue
 		if to is String and to == "player" and g.player.alive:
-			_flight(ci, g, _screen(g, PackedVector3Array([at, g.player.position])), s, f, c)
+			_flight(ci, g, PackedVector3Array([at, g.player.position]), s, rpx, f, c)
 		elif to is Vector3:
-			_flight(ci, g, _screen(g, PackedVector3Array([at, to])), s, f, c)
+			_flight(ci, g, PackedVector3Array([at, to]), s, rpx, f, c)
 		elif to is PackedVector3Array:
-			_flight(ci, g, _screen(g, to), 0.0, f, c)
-		if td.has("r"):
-			# (the circle is the sight: only the tag beside it)
-			s = g.camera.unproject_position(at + Vector3(float(td["r"]) * 0.8, 0, 0)).x - sp.x
-		else:
+			_flight(ci, g, to, 0.0, rpx, f, c)
+		if not td.has("r"):
 			_move(ci, g, sp, s, f, c)
+
+
+## The tags of the big moves (text: not light, so not on the same layer).
+static func tags(ci: CanvasItem, g: Game) -> void:
+	var vs := ci.get_viewport_rect().size
+	var seen: Array[Vector2] = []
+	for w: Dictionary in g.warnings:
+		if w["kind"] == Game.Warn.SHOT:
+			continue
+		var q := _read(ci, g, w)
+		if q.is_empty() or q["t"] <= 0.0:
+			continue
+		var sp: Vector2 = q["sp"]
 		var near := false
-		for q in tags:
-			near = near or (absf(q.x - sp.x) < TAG_GAP.x and absf(q.y - sp.y) < TAG_GAP.y)
-		if not near and t > 0.0:
-			tags.append(sp)
-			var word := "CHARGE"
-			if td.has("r"):
-				word = "IMPACT"
-			elif td.has("laser") or td.has("sector"):
-				word = "BEAM"
-			elif to == null:
-				word = "ALERT"
-			_tag(ci, vs, sp, s, word, t, f, c)
+		for o in seen:
+			near = near or (absf(o.x - sp.x) < TAG_GAP.x and absf(o.y - sp.y) < TAG_GAP.y)
+		if near:
+			continue
+		seen.append(sp)
+		var td: Dictionary = q["td"]
+		var s: float = q["rpx"] * 1.2 + 8.0
+		var word := "CHARGE"
+		if td.has("r"):
+			word = "IMPACT"
+			s = g.camera.unproject_position((q["at"] as Vector3) + Vector3(float(td["r"]) * 0.8, 0, 0)).x - (q["real"] as Vector2).x
+		elif td.has("laser") or td.has("sector"):
+			word = "BEAM"
+		elif w["to"] == null:
+			word = "ALERT"
+		_tag(ci, vs, sp, s, word, q["t"], q["f"], q["c"])
 
 
-static func _screen(g: Game, path: PackedVector3Array) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for q in path:
-		pts.append(g.camera.unproject_position(q))
-	return pts
+## A colour as light: added to the picture it pales, so its grey is taken out
+## first (the warm ones; ice is nearly all grey and stays).
+static func _light(c: Color) -> Color:
+	var m := minf(c.r, minf(c.g, c.b)) * c.s
+	return Color(c.r - m, c.g - m, c.b - m, c.a)
+
+
+## The glow running over a row of marks: how bright the one at `x` (0 to 1
+## along the row) is now.
+static func _run(g: Game, x: float, rate: float) -> float:
+	var b := fposmod(g.time * rate - x, 1.0)
+	return 0.2 + 0.8 * pow(1.0 - b, 3.0)
+
+
+## A hairline of light with a faint glow round it.
+static func _hair(ci: CanvasItem, pts: PackedVector2Array, c: Color, w := 1.2) -> void:
+	if pts.size() < 2:
+		return
+	ci.draw_polyline(pts, Color(c, c.a * 0.1), w + 4.0, true)
+	ci.draw_polyline(pts, Color(c, c.a * 0.75), w, true)
+
+
+## An open arrowhead, two hairlines: tip at `tip`, `half` wide either side.
+static func _arrow(ci: CanvasItem, tip: Vector2, dir: Vector2, half: float, c: Color, w := 1.2) -> void:
+	var n := Vector2(-dir.y, dir.x) * half
+	var b := dir * half * 0.55
+	_hair(ci, PackedVector2Array([tip - b + n, tip, tip - b - n]), c, w)
 
 
 static func _arc(at: Vector2, r: float, a0: float, a1: float) -> PackedVector2Array:
@@ -105,38 +163,65 @@ static func _arc(at: Vector2, r: float, a0: float, a1: float) -> PackedVector2Ar
 	return pts
 
 
-## Aimed bullets: a round sight. A dial running out, four chevrons closing in
-## on the diagonals, fine ticks once it has settled.
-static func _shot(ci: CanvasItem, g: Game, at: Vector2, s: float, f: float, c: Color) -> void:
+## Points of a circle lying on the plane.
+static func _ring(g: Game, at: Vector3, r: float, a0: float, a1: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var n := maxi(2, int((a1 - a0) * 6.0))
+	for k in n + 1:
+		var a := lerpf(a0, a1, float(k) / n)
+		pts.append(g.camera.unproject_position(at + Vector3(cos(a), 0, sin(a)) * r))
+	return pts
+
+
+## The same circle in `n` dashes, turned by `turn`.
+static func _dashes(ci: CanvasItem, g: Game, at: Vector3, r: float, n: int, turn: float, c: Color, w := 1.2) -> void:
+	for k in n:
+		var a := turn + TAU * k / n
+		_hair(ci, _ring(g, at, r, a, a + TAU / n * 0.5), c, w)
+
+
+## A band of light on the plane between two circles, fading inward.
+static func _glow(ci: CanvasItem, g: Game, at: Vector3, r0: float, r1: float, c: Color) -> void:
+	var a := _ring(g, at, r0, 0.0, TAU)
+	var b := _ring(g, at, r1, 0.0, TAU)
+	var o := Color(c, 0.0)
+	for k in a.size() - 1:
+		ci.draw_polygon(PackedVector2Array([a[k], b[k], b[k + 1], a[k + 1]]), PackedColorArray([o, c, c, o]))
+
+
+## Aimed bullets: a round sight. A dial of ticks going out one by one, four
+## arrowheads closing in on the diagonals.
+static func _shot(ci: CanvasItem, at: Vector2, s: float, f: float, c: Color) -> void:
 	var e := 1.0 - pow(1.0 - f, 3.0)
 	var r := s * lerpf(1.5, 1.0, e)
+	var n := 28
+	for k in n:
+		var d := Vector2.from_angle(-PI * 0.5 + TAU * (k + 0.5) / n)
+		var on := float(k) / n < 1.0 - f
+		ci.draw_line(at + d * r, at + d * (r + (5.0 if on else 2.5)), Color(c, c.a * (0.85 if on else 0.25)), 1.3, true)
 	var turn := lerpf(-1.2, 0.0, e)
-	# the dial: what is left of the wait, over a dim full ring in four parts
-	for k in 4:
-		var a := turn + k * PI * 0.5 + PI * 0.25
-		ci.draw_polyline(_arc(at, r, a - 0.6, a + 0.6), Color(c, c.a * 0.35), 1.0, true)
-	if f < 0.98:
-		Ui.stroke(ci, _arc(at, r, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - f)), c, 1.6)
 	for k in 4:
 		var d := Vector2.from_angle(turn + PI * 0.25 + k * PI * 0.5)
-		Ui.chevron(ci, at + d * (r + lerpf(16.0, 2.0, e)), -d, 5.0, c)
-	if f > 0.5:
-		for k in 4:
-			var d := Vector2.from_angle(k * PI * 0.5)
-			ci.draw_line(at + d * (r - 5.0), at + d * (r - 5.0 - 6.0 * (f - 0.5) * 2.0), c, 1.5, true)
+		_arrow(ci, at + d * (r + lerpf(20.0, 8.0, e)), -d, 5.0, c, 1.3)
 
 
-## Big moves: brackets spinning in onto the attacker, an outer broken ring
+## Big moves: four corners turning in onto the attacker, a dotted ring
 ## turning the other way.
 static func _move(ci: CanvasItem, g: Game, at: Vector2, s: float, f: float, c: Color) -> void:
 	var e := 1.0 - pow(1.0 - f, 3.0)
 	var h := s * lerpf(1.9, 1.0, e)
-	Ui.brackets(ci, at, Vector2(h, h), maxf(9.0, h * 0.42), c, 2.0, lerpf(PI / 4.0, 0.0, e))
-	var r := h * 1.46
-	for k in 3:
-		var a := -g.time * 1.1 + TAU * k / 3.0
-		ci.draw_polyline(_arc(at, r, a, a + 0.75), Color(c, c.a * 0.55), 1.2, true)
-		ci.draw_polyline(_arc(at, r + 4.0, a, a + 0.22), Color(c, c.a * 0.8), 2.5, true)
+	var ang := lerpf(PI / 4.0, 0.0, e)
+	var l := maxf(7.0, h * 0.28)
+	for k in 4:
+		var o := Vector2(h if k % 2 == 0 else -h, h if k < 2 else -h)
+		_hair(ci, PackedVector2Array([
+			at + (o - Vector2(signf(o.x) * l, 0)).rotated(ang), at + o.rotated(ang),
+			at + (o - Vector2(0, signf(o.y) * l)).rotated(ang)]), c, 1.4)
+	var r := h * 1.5
+	var n := 36
+	for k in n:
+		var d := Vector2.from_angle(TAU * k / n - g.time * 0.5)
+		ci.draw_line(at + d * r, at + d * (r + 2.0), Color(c, c.a * 0.5), 1.3, true)
 
 
 ## The tag beside a big move: a leader line, what is coming, the seconds
@@ -160,39 +245,40 @@ static func _tag(ci: CanvasItem, vs: Vector2, at: Vector2, s: float, word: Strin
 		Ui.slab(ci, r, c if k < cells else Color(Ui.STEEL, 0.3))
 
 
-## A flight line (screen points): a fine rail the whole way, a bright one
-## filling it toward the target, chevrons running along it, a mark where it
-## ends. `from` pixels are left clear at the attacker.
-static func _flight(ci: CanvasItem, g: Game, pts: PackedVector2Array, from: float, f: float, c: Color) -> void:
+## Where a charge will go (world points): a corridor of open arrowheads as
+## wide as what is coming (`half` pixels at the attacker), standing still while
+## a glow runs along them; the ones the wait has reached stay lit. Dots down
+## both sides, and a dashed circle closing on the place it ends. `from` pixels
+## are left clear at the attacker.
+static func _flight(ci: CanvasItem, g: Game, path: PackedVector3Array, from: float, half: float, f: float, c: Color) -> void:
+	var pts := PackedVector2Array()
+	for q in path:
+		pts.append(g.camera.unproject_position(q))
 	var total := 0.0
 	for k in pts.size() - 1:
 		total += pts[k].distance_to(pts[k + 1])
 	if total < from + 14.0:
 		return
-	Ui.stroke(ci, _part(pts, from, total), Color(c, c.a * 0.4), 1.0, 0.0)
 	var front := lerpf(from, total, 1.0 - (1.0 - f) * (1.0 - f))
-	Ui.stroke(ci, _part(pts, from, front), c, 2.0)
-	var gap := 30.0
-	var k := from + 8.0 + fmod(g.time * 130.0, gap)
-	while k < total - 4.0:
-		var a := _part(pts, k - 2.0, k)
-		if a.size() >= 2:
-			var tip := a[a.size() - 1]
-			var dir := (tip - a[0]).normalized()
-			var fade := clampf(minf(k - from, total - k) / 24.0, 0.0, 1.0)
-			Ui.chevron(ci, tip, dir, 6.5, Color(Ui.INK, 0.5 * fade * c.a), 0.7)
-			Ui.chevron(ci, tip, dir, 5.5, Color(c, c.a * fade * (1.0 if k < front else 0.55)), 0.5)
-		k += gap
-	# where it ends: a diamond turning, ticks outside it
-	var end := pts[pts.size() - 1]
-	var r := lerpf(17.0, 9.0, f)
-	var box := PackedVector2Array()
-	for i in 5:
-		box.append(end + Vector2.from_angle(g.time * 1.6 + i * PI * 0.5) * r)
-	Ui.stroke(ci, box, c, 1.5)
-	for i in 4:
-		var d := Vector2.from_angle(i * PI * 0.5)
-		ci.draw_line(end + d * (r + 4.0), end + d * (r + 9.0), c, 1.5, true)
+	var wide := clampf(half * 0.8, 9.0, 34.0)
+	var gap := maxf(20.0, wide * 1.1)
+	var n := maxi(1, int((total - from) / gap))
+	for k in n:
+		var x := from + (k + 0.5) * (total - from) / n
+		var a := _part(pts, x - 2.0, x)
+		if a.size() < 2:
+			continue
+		var tip := a[a.size() - 1]
+		var dir := (tip - a[0]).normalized()
+		var b := (0.65 if x < front else 0.3) + 0.35 * _run(g, (x - from) / 260.0, 1.3)
+		_arrow(ci, tip, dir, wide, Color(c, c.a * b), 1.2)
+		var side := Vector2(-dir.y, dir.x) * (wide + 5.0)
+		for m: float in [-1.0, 1.0]:
+			ci.draw_line(tip + side * m - dir * 1.5, tip + side * m + dir * 1.5, Color(c, c.a * b * 0.7), 1.4, true)
+	var end := path[path.size() - 1]
+	var r := 0.95
+	_dashes(ci, g, end, r * lerpf(1.8, 1.0, f), 8, g.time * 0.6, Color(c, c.a * 0.8), 1.3)
+	_glow(ci, g, end, 0.0, r, Color(c, c.a * 0.16 * f))
 
 
 ## The part of a polyline between two distances along it.
@@ -209,44 +295,29 @@ static func _part(pts: PackedVector2Array, a: float, b: float) -> PackedVector2A
 	return out
 
 
-## Where something lands or sweeps round: the circle it will reach, a disc
-## filling out to it, chevrons closing in from outside and a broken ring
-## turning round it.
+## Where something lands or sweeps round: the circle it will reach in dashes,
+## a wave of light spreading out to it as the wait runs out, arrowheads
+## closing in from outside.
 static func _impact(ci: CanvasItem, g: Game, at: Vector3, r: float, f: float, c: Color) -> void:
-	var pt := func(p: Vector3) -> Vector2: return g.camera.unproject_position(at + p)
-	var ring := func(rr: float, a0: float, a1: float) -> PackedVector2Array:
-		var pts := PackedVector2Array()
-		var n := maxi(4, int((a1 - a0) * 6.0))
-		for k in n + 1:
-			var a := lerpf(a0, a1, float(k) / n)
-			pts.append(pt.call(Vector3(cos(a), 0, sin(a)) * rr))
-		return pts
-	var disc: PackedVector2Array = ring.call(r, 0.0, TAU)
-	disc.remove_at(disc.size() - 1)
-	ci.draw_colored_polygon(disc, Color(c, c.a * 0.08))
 	var fill := r * (1.0 - (1.0 - f) * (1.0 - f))
+	_glow(ci, g, at, r * 0.7, r, Color(c, c.a * 0.09))
 	if fill > 0.1:
-		var core: PackedVector2Array = ring.call(fill, 0.0, TAU)
-		core.remove_at(core.size() - 1)
-		ci.draw_colored_polygon(core, Color(c, c.a * 0.16))
-		core.append(core[0])
-		ci.draw_polyline(core, Color(c, c.a * 0.7), 1.2, true)
-	Ui.stroke(ci, ring.call(r, 0.0, TAU), c, 1.8)
-	for k in 3:
-		var a := g.time * 1.4 + TAU * k / 3.0
-		ci.draw_polyline(ring.call(r + 0.28, a, a + 0.8), Color(c, c.a * 0.8), 2.5, true)
+		_glow(ci, g, at, fill * 0.6, fill, Color(c, c.a * 0.15))
+		_hair(ci, _ring(g, at, fill, 0.0, TAU), Color(c, c.a * 0.35), 1.0)
+	_dashes(ci, g, at, r, clampi(int(r * 10.0), 16, 48), g.time * 0.35 / maxf(r * 0.5, 1.0), c, 1.5)
+	var mid := g.camera.unproject_position(at)
 	var e := 1.0 - pow(1.0 - f, 2.0)
 	for k in 4:
 		var a := PI * 0.25 + k * PI * 0.5
-		var d := Vector3(cos(a), 0, sin(a))
-		var tip: Vector2 = pt.call(d * (r + lerpf(2.2, 0.45, e)))
-		Ui.chevron(ci, tip, ((pt.call(Vector3.ZERO) as Vector2) - tip).normalized(), 6.0, c)
+		var tip := g.camera.unproject_position(at + Vector3(cos(a), 0, sin(a)) * (r + lerpf(2.2, 0.45, e)))
+		_arrow(ci, tip, (mid - tip).normalized(), 7.0, c, 1.3)
 
 
 ## Something wide about to charge down a corridor (BEHEMOTH's dozer blade):
 ## the corridor on the plane from `lane[0]` to `lane[1]`, `hw` either side:
-## rails, V bands streaming down it, bright as far as the wait has run, and
-## a heavy line with cut corners across where the charge stops.
+## dashed sides, open arrowheads right across it with a glow running down
+## them, light along both sides as far as the wait has run, and a double
+## dashed line where the charge stops.
 static func _lane(ci: CanvasItem, g: Game, lane: PackedVector3Array, hw: float, f: float, c: Color) -> void:
 	var a := lane[0]
 	var h := lane[1] - a
@@ -259,30 +330,22 @@ static func _lane(ci: CanvasItem, g: Game, lane: PackedVector3Array, hw: float, 
 	# z along the lane, x across it (-1 to 1)
 	var pt := func(z: float, x: float) -> Vector2: return g.camera.unproject_position(a + h * clampf(z, 0.0, l) + n * hw * x)
 	var front := l * (1.0 - (1.0 - f) * (1.0 - f))
-	ci.draw_colored_polygon(PackedVector2Array([pt.call(0.0, -1.0), pt.call(0.0, 1.0), pt.call(l, 1.0), pt.call(l, -1.0)]), Color(c, c.a * 0.06))
-	if front > 0.1:
-		ci.draw_colored_polygon(PackedVector2Array([pt.call(0.0, -1.0), pt.call(0.0, 1.0), pt.call(front, 1.0), pt.call(front, -1.0)]), Color(c, c.a * 0.1))
-	# V bands
-	var rise := hw * Ui.LEAN
-	var gap := 2.6
-	var band := 0.9
-	var z := fmod(g.time * 9.0, gap)
-	while z + rise + band < l:
-		var fade := clampf(minf(z, l - z - rise - band) / 1.5, 0.0, 1.0) * (0.5 if z + rise < front else 0.2)
-		if fade > 0.01:
-			for s: float in [-1.0, 1.0]:
-				ci.draw_colored_polygon(PackedVector2Array([
-					pt.call(z, 0.9 * s), pt.call(z + rise, 0.0), pt.call(z + rise + band, 0.0), pt.call(z + band, 0.9 * s)]), Color(c, c.a * fade))
-		z += gap
+	var o := Color(c, 0.0)
 	for s: float in [-1.0, 1.0]:
-		Ui.stroke(ci, PackedVector2Array([pt.call(0.0, s), pt.call(l, s)]), Color(c, c.a * 0.9), 2.0)
-		# range ticks down the rails
-		var k := 1.5
-		while k < l - 1.0:
-			ci.draw_line(pt.call(k, s), pt.call(k, s * 0.93), Color(c, c.a * 0.8), 1.5, true)
-			k += 1.5
-	if front > 0.1 and front < l - 0.1:
-		Ui.stroke(ci, PackedVector2Array([pt.call(front, -1.0), pt.call(front, 1.0)]), c, 1.5)
-	Ui.stroke(ci, PackedVector2Array([
-		pt.call(l - 1.4, -1.0), pt.call(l - 0.5, -1.0), pt.call(l, -0.86),
-		pt.call(l, 0.86), pt.call(l - 0.5, 1.0), pt.call(l - 1.4, 1.0)]), c, 3.5)
+		var edge := Color(c, c.a * 0.2)
+		ci.draw_polygon(PackedVector2Array([pt.call(0.0, s), pt.call(front, s), pt.call(front, s * 0.45), pt.call(0.0, s * 0.45)]), PackedColorArray([edge, edge, o, o]))
+		var k := 0.0
+		while k < l:
+			_hair(ci, PackedVector2Array([pt.call(k, s), pt.call(k + 0.55, s)]), Color(c, c.a * (0.95 if k < front else 0.5)), 1.4)
+			k += 1.0
+	var rise := hw * 0.35
+	var rows := maxi(1, int(l / 2.2))
+	for k in rows:
+		var z := (k + 0.5) * l / rows
+		var b := (0.5 if z < front else 0.15) + 0.5 * _run(g, z / 14.0, 1.2)
+		for d: float in [0.0, 0.4]:
+			_hair(ci, PackedVector2Array([pt.call(z - rise - d, -0.8), pt.call(z - d, 0.0), pt.call(z - rise - d, 0.8)]), Color(c, c.a * b * (1.0 if d == 0.0 else 0.5)), 1.4)
+	for d: float in [0.0, 0.45]:
+		for k in 12:
+			var x := -1.0 + k / 6.0
+			_hair(ci, PackedVector2Array([pt.call(l - d, x + 0.03), pt.call(l - d, x + 0.13)]), Color(c, c.a * (1.0 if d == 0.0 else 0.5)), 1.6)
