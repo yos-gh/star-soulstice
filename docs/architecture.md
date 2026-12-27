@@ -16,6 +16,7 @@
 | `scripts/models/` | `models.gd`（共通の色と振り分け）、`ship_models.gd` / `enemy_models.gd` / `boss_models.gd` / `item_models.gd` / `ground_models.gd` / `orbit_models.gd`（ステージ 1 の軌道上の構造物と氷） / `tunnel_models.gd`（トンネルの区間） / `belt_models.gd`（ステージ 3 の巨大岩・敵・ボス・背景の岩） / `planet_models.gd`（ステージ 4 の雲の峰・KESTREL・TEMPEST・BEHEMOTH・基地の扉と隔壁） / `surface_models.gd`（ステージ 5 の惑星の地表の区間・GORGON） / `core_models.gd`（ステージ 5 の最終ボス STAR SOUL：結晶の板・種・モート・棘と光の輪。ボクセルではなく、平らな面と光る稜線の立体） |
 | `scripts/viewer/` | 閲覧モード（`viewer.gd`）、一覧の組み立て（`viewer_catalog.gd`）、左の情報パネル（`viewer_panel.gd`） |
 | `scripts/ui.gd` | 画面に重ねる表示（HUD・タイトル・攻撃ガイド・警告）が共通で使う書体・色・描画部品（下の「画面表示の意匠」） |
+| `scripts/hud.gd` | 攻撃ガイド・メッセージ・ポーズ・結果。その下に `hud_gauges.gd`（スコア・残機・ゲージ・ボスの体力）と `title_screen.gd`（タイトル）を敷く |
 | `scripts/bot.gd` | 自動操縦（`--autoplay` と閲覧モードの B） |
 | その他 `scripts/*.gd` | 自機・ショット・敵弾・アイテム・エフェクト・HUD・効果音・配色・入力・ボクセル |
 
@@ -182,6 +183,14 @@ HUD・タイトル・攻撃ガイド・警告は、`scripts/ui.gd` の `Ui` の�
 - 傾きは 1 つだけ：ゲージ・枠・縞の端はどれも `Ui.LEAN`（縦 1 に対して横 0.5、「/」の向き）。`Ui.slab` / `slab_line` / `hatch`（流れる斜めの縞）。
 - 色は役割で決める：`ICE` 本文と主な線、`STEEL` 見出しと待機中、`CYAN` 使える・選択中、`GREEN` エネルギー、`GOLD` 満タン、`AMBER` / `RED` 危険、`INK` 下地（透明度をつけて使う）。
 - 戦場の上に引く線は `Ui.stroke`（暗い縁・光のにじみ・芯の 3 重）で描き、明るい背景でも沈まないようにする。`Ui.brackets`（角を落とした四隅の枠）、`Ui.chevron`（塗りの山形）も同じ。
+
+ゲージ（`HudGauges`）の約束：
+
+- 値は毎フレーム `game` から読み、見せている値（スコアの数え上げ、減った分の残像、光った時刻など）は `HudGauges` の中だけに持つ。`game.time` で進むのでポーズで止まり、本編の乱数は使わない（ログは変わらない）。
+- 増減と満タンの見せ方：エネルギーは 1 マスたまるごとに光って枠がはじけ、撃つとマスが飛び出し、8 つで光が走る。コンセントレーションは減った分が橙で残り、最大で枠がはじけて縞と火花が出る（0.8 を割るまで、はじける演出は繰り返さない）。スピアは充電中に縞が流れ、溜まると光る。ボスの体力は減った分が白く残ってから追いかける。
+- 自機が下のパネルに重なると、そのパネルだけ薄くなる。
+- 残機アイコンは自機のモデル（`ship0`）を真上から 1 度だけ描いた絵なので、モデルを変えればアイコンも変わる。
+- タイトルの字と太陽は専用のシェーダー（`logo.gdshader` / `eclipse.gdshader`）。
 
 ## 閲覧モード（VIEWER）
 
