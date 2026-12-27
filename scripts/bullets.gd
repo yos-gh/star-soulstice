@@ -47,8 +47,8 @@ const SMALL := 0.82
 ## The looks (the shader's styles): width of the drawing, length / width, and
 ## how fast it turns (rad/s).
 enum { PEARL, ROTOR, DRILL, LENS, SPINDLE, BLOOM, HOOP, DART }
-const WIDTH := [1.12, 0.86, 1.4, 1.12, 0.5, 1.75, 1.75, 0.6]
-const LONG := [1.0, 1.0, 1.8, 1.0, 3.5, 1.0, 1.0, 2.3]
+const WIDTH := [1.6, 1.12, 2.1, 1.45, 0.76, 1.95, 1.85, 0.85]
+const LONG := [1.0, 1.0, 1.5, 1.0, 2.6, 1.0, 1.0, 2.1]
 const SPIN := [5.0, 5.5, 9.0, -8.0, 7.0, 2.2, 2.6, 9.0]
 ## How high each is drawn over the plane: small and fast over big and slow.
 const LAYER := [0.36, 0.32, 0.31, 0.33, 0.37, 0.3, 0.3, 0.34]
@@ -427,7 +427,7 @@ func draw() -> void:
 		var st := _look(i)
 		var w: float = WIDTH[st]
 		if st == HOOP and k == SHELL:
-			w = 0.9
+			w = 1.15
 		var sc := size[i]
 		var c: Color = COLOR[k]
 		# drawn just above the ships, on the view ray through its plane point so
