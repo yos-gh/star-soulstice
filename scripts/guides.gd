@@ -96,7 +96,8 @@ static func draw(ci: CanvasItem, g: Game) -> void:
 			_move(ci, g, sp, s, f, c)
 
 
-## The tags of the big moves (text: not light, so not on the same layer).
+## The tags of the big moves (text: not light, so not on the same layer),
+## left out where they would lie under a boss's alert.
 static func tags(ci: CanvasItem, g: Game) -> void:
 	var vs := ci.get_viewport_rect().size
 	var seen: Array[Vector2] = []
@@ -123,7 +124,9 @@ static func tags(ci: CanvasItem, g: Game) -> void:
 			word = "BEAM"
 		elif w["to"] == null:
 			word = "ALERT"
-		_tag(ci, vs, sp, s, word, q["t"], q["f"], q["c"])
+		# a tag gives way to a boss's alert (its sight and its path stay)
+		if not g.alert.covers(sp.y + s * 0.55, sp.y + s * 0.55 + 28.0):
+			_tag(ci, vs, sp, s, word, q["t"], q["f"], q["c"])
 
 
 ## A colour as light: added to the picture it pales, so its grey is taken out
