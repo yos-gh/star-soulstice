@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
 // Beam guides lying just over the play plane (scripts/sight.gd): where a
 // laser, a bolt or a chain of arcs is about to run.
 // UV.x = distance along it (units), UV.y = across it (0 to 1; on a fan, how
@@ -22,44 +22,41 @@ void fragment() {
 	float v = (UV.y - 0.5) * 2.0;
 	float pv = max(fwidth(v), 0.0001);
 	float pa = max(fwidth(along), 0.0001);
+	// light on the field, not a thing lying there: added to the picture, no
+	// dark casing, edges in dashes, fills that fade away from them
 	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
-	vec3 col = c * 1.5;
 	float a = 0.0;
 	if (part < 0.5) {
-		// dashes running out along it, a tick across every two units
-		float run = fract(along / 1.5 - TIME * 3.0);
-		float dash = 0.3 + 0.7 * smoothstep(0.75, 0.68, run);
-		a = near(v, 0.0, 0.13, pv) * dash;
-		float at = (fract(along / 2.0 + 0.5) - 0.5) * 2.0;
-		a = max(a, near(at, 0.0, 0.03, pa) * step(abs(v), 0.75) * 0.65);
-		float dark = near(v, 0.0, 0.36, pv) * 0.4;
-		col = mix(vec3(0.0), col, a / max(max(a, dark), 0.001));
-		a = max(a, dark);
+		// short dashes standing still, a glow running out along them
+		float dash = near(fract(along / 0.8) - 0.5, 0.0, 0.2, pa / 0.8);
+		float run = fract(TIME * 1.6 - along / 9.0);
+		float glow = 0.4 + 0.6 * pow(1.0 - run, 3.0);
+		a = near(v, 0.0, 0.1, pv) * dash * glow;
+		a += 0.1 * smoothstep(0.6, 0.0, abs(v)) * glow;
 	} else if (part < 1.5) {
-		float edge = near(abs(v), 0.9, 0.05, pv);
 		float inside = step(abs(v), 0.9);
 		float full = smoothstep(pa, -pa, along - UV2.y);  // the filled part
-		float stripe = fract(along / 1.1 - TIME * 2.2);
-		float hatch = smoothstep(0.42, 0.36, abs(stripe - 0.5) * 2.0);
-		a = inside * mix(0.07 + 0.1 * hatch, 0.2 + 0.26 * hatch, full);
-		// the front of the filling, and a fine line down the middle
-		float front = near(along, UV2.y, 0.07, pa) * inside;
-		a = max(a, near(v, 0.0, 0.03, pv) * 0.6);
-		a = max(a, max(edge * mix(0.75, 1.0, full), front));
-		col *= 1.0 + 0.6 * front;
+		// open arrowheads across it, lit by a glow running out
+		float head = fract((along + abs(v) * 0.4) / 2.8);
+		float mark = near(head, 0.5, 0.012, pa / 2.8) * step(abs(v), 0.62);
+		float run = fract(TIME * 1.6 - along / 9.0);
+		float glow = 0.3 + 0.7 * pow(1.0 - run, 3.0);
+		a = inside * mix(0.03, 0.15, full) * smoothstep(0.2, 0.9, abs(v));
+		a += mark * glow * mix(0.3, 0.6, full);
+		float dash = near(fract(along / 1.0) - 0.5, 0.0, 0.28, pa);
+		a += near(abs(v), 0.9, 0.02, pv) * dash * mix(0.4, 0.75, full);
+		a += 0.4 * inside * smoothstep(0.5, 0.0, abs(along - UV2.y));  // the front
 	} else if (part < 2.5) {
-		// range arcs, and bands sweeping round the way the beam will go
+		// range arcs in dashes, and bands sweeping round the way the beam will go
 		float arc = (fract(along / 3.0) - 0.5) * 3.0;
+		float dash = step(0.5, fract(UV.y * 24.0));
 		float band = fract(UV.y * 4.0 - TIME * 1.6);
-		float sweep = band * band * step(UV.y, 1.0);
-		a = 0.05 + 0.13 * sweep + 0.3 * near(arc, 0.0, 0.03, pa);
-		a = max(a, 0.8 * near(UV.y, 1.0, 0.004, fwidth(UV.y)));
+		a = 0.03 + 0.16 * band * band + 0.4 * near(arc, 0.0, 0.03, pa) * dash;
+		a = max(a, 0.7 * near(UV.y, 1.0, 0.004, fwidth(UV.y)) * step(0.45, fract(along)));
 		a *= smoothstep(0.0, 2.5, along);
 	} else {
-		a = near(v, 0.0, 0.5, pv);
-		col = mix(vec3(0.0), col, a);
-		a = max(a, 0.45);
+		a = near(v, 0.0, 0.4, pv) * 0.9;
 	}
-	ALBEDO = col;
+	ALBEDO = c * 1.15;
 	ALPHA = clamp(a * COLOR.a, 0.0, 1.0);
 }

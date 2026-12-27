@@ -3,10 +3,11 @@ extends MeshInstance3D
 ## the warning of anything that runs along a line, for whoever is about to
 ## fire it. World coordinates, whatever node it hangs on. Each frame:
 ##   begin(), then any of track / lock / fan / diamond, then finish().
-##   track  still following the ship: a fine line of running dashes with
-##          range ticks across it
-##   lock   held still: a lane exactly as wide as what is coming, edged and
-##          banded, filling from its source as the wait runs out; amber
+## Light on the field, never a solid line (see guides.gd).
+##   track  still following the ship: a fine row of dashes, a glow running
+##          along it
+##   lock   held still: a lane exactly as wide as what is coming, dashed
+##          edges and faint arrowheads, filling from its source as the wait runs out; amber
 ##          turning red, all white the moment before
 ##   fan    the sector a beam will sweep, bands running round it
 ##   diamond  a spot something will come up at, a second one closing on it
@@ -74,8 +75,8 @@ func fan(o: Vector3, rim: PackedVector3Array, f: float, alpha := 1.0) -> void:
 
 func diamond(at: Vector3, r: float, f: float) -> void:
 	var c := Guides.heat(f)
-	_ring(at, r, 0.07, Color(c, 0.9))
-	_ring(at, r * lerpf(1.7, 1.0, f * f), 0.05, Color(c, 0.12 + 0.6 * f))
+	_ring(at, r, 0.045, Color(c, 0.45))
+	_ring(at, r * lerpf(1.7, 1.0, f * f), 0.035, Color(c, 0.08 + 0.25 * f))
 
 
 static func ease_out(f: float) -> float:
