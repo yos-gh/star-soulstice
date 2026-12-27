@@ -19,6 +19,7 @@ extends BossBase
 
 const INFO := {
 	"name": "LODESTAR", "role": "mid",
+	"alert": ["THE MAGNETIC HARVESTER", "IS DRAGGING IN THE BELT"],
 	"desc": "磁力の鉱石捕獲機：核のまわりを 6 個の岩塊が回って盾になり（1 個ずつ壊せる）、岩を 1 個ずつ予兆（線）のあと自機のいた所へ投げつける（下端まで）。3 本の磁石の柱から物理弾の扇、核から狙いの針弾。岩が 2 個以下になると画面の上の隅から岩を引き寄せて補充（回り始めるまで当たらない）。装甲は左右だけで、下からは核まで撃ち込める。柱を全部壊すと暴走（OVERLOAD）：残った岩が小さく速く回り、投げつけが増え、核から渦巻き弾と広い針弾、岩がなければ物理弾の輪",
 	"demos": [["FULL", ""], ["OVERLOAD", "B"]],
 }
@@ -289,7 +290,7 @@ func _overload() -> void:
 	st = 0.0
 	cycle_t = 0.0
 	fired.clear()
-	game.show_msg("LODESTAR OVERLOAD", "", 1.2, true)
+	game.phase_msg("LODESTAR OVERLOAD", 1.2)
 	game.shake(0.8)
 
 

@@ -42,6 +42,7 @@ extends BossBase
 const MarkedStrikes := preload("res://scripts/bosses/marked_strikes.gd")
 const INFO := {
 	"name": "OMEGA CORTEX", "role": "boss",
+	"alert": ["THE CORTEX REBUILT FOR WAR", "IS FULLY ARMED AND AWAKE"],
 	"desc": "ステージ 1 の STAR CORTEX を完成させて武装した最終面のボス 1 体目。八角形の本体と目（シャッター 2 枚、4 つのポッド）はそのまま、トラスの桁で左右に砲甲板を張り出してレールキャノン（コンデンサーで光る）を載せ、後ろの架台に機雷の発射機が 2 基。見えない装甲はなし（外れた弾は本体の上を抜ける）。目は開いている時だけ効く（閉じている時間より長く開く。シャッターを片方壊せばその側からは閉じていても撃ち込める）。通常：ポッドが交代で物理弾の扇。レール射撃（砲塔が自機を向き、自機を通って下端までの線を予兆、そのあと鉄球弾 4 発を速く）。電磁機雷（自機の左右に止まって、予兆のあと電撃の線でつながる。撃ち落とせばその線が消える）。目が開くと針弾の散弾、そして交互に、シャッター刃（シャッターが外れて回転しながら画面の左右を大きく回って戻る。軌道を予兆、飛んでいる間は目がむき出しで、刃も撃ち落とせる）か、照準爆撃 3 つ（照準が自機を少し遅れて追い、止まるとその場が炸裂して遅い物理弾を少し撒く）ともう一度散弾。レールキャノンを両方壊すか、ポッドを全部壊すか、時間で OVERDRIVE：揺れながら、レールキャノンは 2 本同時、壊れた砲甲板からは放電（自機へ枝分かれする稲妻、予兆つき）、機雷は 4 つで自機を囲む檻になって縮む（1 つ撃てば抜けられる）。目は長く開き、照準爆撃 4 つ（1 つおきに自機の向かう先）、広い針弾、そして大技の重力渦：自機を目に引き寄せ、NOVA（鉄球弾と物理弾の輪が自機のあたりまで広がって止まる）、そのあと自分の遅い弾を全部吸い戻す（自機を通り過ぎた弾が下から戻ってくる）",
 	"demos": [["FULL", ""], ["OVERDRIVE", "B"], ["RAILS DOWN", "C"]],
 }
@@ -408,7 +409,7 @@ func _overdrive() -> void:
 	st = 0.0
 	cycle_t = 0.0
 	fired.clear()
-	game.show_msg("CORTEX OVERDRIVE", "", 1.5, true)
+	game.phase_msg("CORTEX OVERDRIVE", 1.5)
 	game.shake(1.0)
 	game.sfx.play("slam")
 
@@ -563,7 +564,7 @@ func _vortex(at: float) -> void:
 		fired["w_nova"] = true
 		game.warn(eye, NOVA_LOCK, Game.Warn.MOVE, eye.radius * 1.6)
 		game.sfx.play("slam")
-		game.show_msg("GRAVITY WELL", "", 1.4, true)
+		game.phase_msg("GRAVITY WELL", 1.4)
 	pulling = cycle_t >= at and cycle_t < halt_at
 	if cycle_t >= well_at and cycle_t < well_at + WELL_T:
 		game.bullets.well = eye.position

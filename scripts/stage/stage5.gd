@@ -32,10 +32,8 @@ func _init() -> void:
 	title = "STAGE 5"
 	subtitle = "DEAD WORLD"
 	boss = "omega_cortex"
-	boss_warning = ["WARNING", "THE STAR CORTEX REBUILT AND ARMED: OMEGA"]
 	boss2 = "star_soul"
 	boss2_area = "core"
-	boss2_warning = ["WARNING", "THE CORE, CRYSTALLIZED: STAR SOUL"]
 	clear_note = "ALL STAGES CLEAR"
 	# the whole stage with both bosses: a good run still earns some
 	bonus_t = 330.0

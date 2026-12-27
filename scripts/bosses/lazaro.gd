@@ -6,6 +6,7 @@ extends BossBase
 
 const INFO := {
 	"name": "LAZARO", "role": "mid",
+	"alert": ["THE SPLITTING HUNTER", "IS CLOSING AROUND YOU"],
 	"desc": "4 つに割れて自機を囲み、閉じて挟む。閉じた直後は核がむき出し",
 	"demos": [["FULL", ""]],
 }

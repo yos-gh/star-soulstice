@@ -26,6 +26,7 @@ const MarkedStrikes := preload("res://scripts/bosses/marked_strikes.gd")
 
 const INFO := {
 	"name": "VULCAN PRESS", "role": "boss",
+	"alert": ["THE GIANT FOUNDRY ENGINE", "IS COMING DOWN THE LINE"],
 	"desc": "核（坩堝）だけが弱点。核のまわりを回る 3 枚の装甲板の隙間を撃ち抜く（装甲板は 1 枚ずつ壊せる）。2 基のハンマーが自機の列に寄って予兆のあと画面の下端まで打ち下ろし、物理弾が上へ散る。角の砲塔は扇状の物理弾。時間で暴走：本体ごと迫り出して渦巻き弾、ハンマーが自機の両脇を同時に叩く。ハンマー（硬い）を両方失うと発狂（MELTDOWN）：大きく揺れながら 2 本の物理弾の薙ぎ払い、坩堝から溶けた鉄の塊を自機の位置とその左右へ山なりに投げ落とす（落ちる所を予兆、着弾で炸裂）、空いた穴から自機の列と両脇の 3 列へ鉄球弾を 2 回、はじけて輪になる弾、広い針弾",
 	"demos": [["FULL", ""], ["OVERDRIVE", "B"], ["MELTDOWN", "C"]],
 }
@@ -346,7 +347,7 @@ func _overdrive() -> void:
 	st = 0.0
 	cycle_t = 0.0
 	fired.clear()
-	game.show_msg("PRESS OVERDRIVE", "", 1.5)
+	game.phase_msg("PRESS OVERDRIVE", 1.5)
 
 
 ## Both hammers gone: MELTDOWN, the press's last stand.
@@ -356,7 +357,7 @@ func _meltdown() -> void:
 	cycle_t = 0.0
 	fired.clear()
 	hose_t = 0.0
-	game.show_msg("PRESS MELTDOWN", "", 1.5, true)
+	game.phase_msg("PRESS MELTDOWN", 1.5)
 	game.shake(1.0)
 
 

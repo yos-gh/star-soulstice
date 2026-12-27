@@ -19,7 +19,6 @@ func _init() -> void:
 	title = "STAGE 3"
 	subtitle = "ASTEROID BELT"
 	boss = "titan_dredge"
-	boss_warning = ["WARNING", "A COLOSSAL DREDGE IS MINING THE BELT AHEAD"]
 	scroll = 15.0
 	boss_scroll = 8.0
 	zako_fire = 2

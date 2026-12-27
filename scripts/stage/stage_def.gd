@@ -26,20 +26,18 @@ var bonus_rate := 1300
 var carrier := "container"
 var carrier_every := 12.0
 var carrier_first := 6.0
-## the boss (a Bosses kind), the area flown over during the fight and the
-## warning shown before it
+## the boss (a Bosses kind), the area flown over during the fight and how
+## long the alert before it lasts (its words: the boss's INFO.alert)
 var boss := ""
 var boss_area := "boss"
-var boss_warning := ["WARNING", ""]
 var boss_warn_time := 5.5
 ## a second boss after the first (the last stage): its kind, the area it is
 ## fought over (taken up the moment the first one's last blast goes off:
-## its scenery changes under the fire), the wait from that blast until its
-## warning, and the warning
+## its scenery changes under the fire) and the wait from that blast until
+## its alert
 var boss2 := ""
 var boss2_area := ""
 var boss2_wait := 2.5
-var boss2_warning := ["WARNING", ""]
 ## a line under STAGE CLEAR (a stage still being built: "TO BE CONTINUED")
 var clear_note := ""
 ## The areas of the stage, in order: name -> {
@@ -74,7 +72,7 @@ func build_waves(_f: Formations) -> void:
 ## Adds a wave over `area`. spawns = [[delay, kind, params], ...] where
 ## kind is an EnemyKinds or Bosses name. The next wave starts once this one
 ## is wiped out (or has left) or after `timeout` seconds. `mid` marks the
-## mid-boss wave: no carriers, a CAUTION message.
+## mid-boss wave: no carriers, a CAUTION alert.
 func wave(area: String, spawns: Array, timeout := 7.0, mid := false) -> void:
 	waves.append({"spawns": spawns, "timeout": timeout, "mid": mid, "area": area})
 
