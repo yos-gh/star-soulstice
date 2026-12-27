@@ -11,7 +11,6 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, depth_test_dis
 // UV2.y = how much of the wait has gone (0 to 1), as the distance filled on
 //   a lane. COLOR.a fades the whole.
 
-const float LEAN = 0.5;  // the overlay's one slant (Ui.LEAN)
 
 float near(float x, float at, float w, float px) {
 	return 1.0 - smoothstep(w, w + px, abs(x - at));
@@ -40,7 +39,7 @@ void fragment() {
 		float edge = near(abs(v), 0.9, 0.05, pv);
 		float inside = step(abs(v), 0.9);
 		float full = smoothstep(pa, -pa, along - UV2.y);  // the filled part
-		float stripe = fract((along + v * LEAN) / 1.1 - TIME * 2.2);
+		float stripe = fract(along / 1.1 - TIME * 2.2);
 		float hatch = smoothstep(0.42, 0.36, abs(stripe - 0.5) * 2.0);
 		a = inside * mix(0.07 + 0.1 * hatch, 0.2 + 0.26 * hatch, full);
 		// the front of the filling, and a fine line down the middle
