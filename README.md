@@ -99,3 +99,5 @@ STAR SOULSTICE is an original shooter inspired by Hudson's Star Soldier series.
 ## License
 
 STAR SOULSTICE is released under the [MIT License](LICENSE).
+
+The typeface is [Michroma](https://github.com/googlefonts/Michroma-font), under the [SIL Open Font License 1.1](fonts/OFL.txt).

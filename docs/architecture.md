@@ -15,6 +15,7 @@
 | `scripts/terrain/` | `terrain.gd`（地上の区画を流す）、`backdrop.gd`（星雲・惑星・ガス惑星・星・深層の構造物・トンネル・降下する空・ワープ空間）、`strata.gd`（下を流れる構造物とデブリの層）、`tunnel.gd`（トンネル・惑星の地表の区間を流す）、`islandgen.gd`（区画の生成）、`island.gd`（区画とタイル） |
 | `scripts/models/` | `models.gd`（共通の色と振り分け）、`ship_models.gd` / `enemy_models.gd` / `boss_models.gd` / `item_models.gd` / `ground_models.gd` / `orbit_models.gd`（ステージ 1 の軌道上の構造物と氷） / `tunnel_models.gd`（トンネルの区間） / `belt_models.gd`（ステージ 3 の巨大岩・敵・ボス・背景の岩） / `planet_models.gd`（ステージ 4 の雲の峰・KESTREL・TEMPEST・BEHEMOTH・基地の扉と隔壁） / `surface_models.gd`（ステージ 5 の惑星の地表の区間・GORGON） / `core_models.gd`（ステージ 5 の最終ボス STAR SOUL：結晶の板・種・モート・棘と光の輪。ボクセルではなく、平らな面と光る稜線の立体） |
 | `scripts/viewer/` | 閲覧モード（`viewer.gd`）、一覧の組み立て（`viewer_catalog.gd`）、左の情報パネル（`viewer_panel.gd`） |
+| `scripts/ui.gd` | 画面に重ねる表示（HUD・タイトル・攻撃ガイド・警告）が共通で使う書体・色・描画部品（下の「画面表示の意匠」） |
 | `scripts/bot.gd` | 自動操縦（`--autoplay` と閲覧モードの B） |
 | その他 `scripts/*.gd` | 自機・ショット・敵弾・アイテム・エフェクト・HUD・効果音・配色・入力・ボクセル |
 
@@ -174,6 +175,15 @@ Stages ──> StageDef（stage1.gd …）
 ## モデルを足す
 
 各グループのスクリプト（`scripts/models/*_models.gd`）の `NAMES` に名前を足し、`make()` で作る。`Vox.get_mesh(名前)` で使え、閲覧モードの MODELS に並ぶ。
+
+## 画面表示の意匠（`Ui`）
+
+HUD・タイトル・攻撃ガイド・警告は、`scripts/ui.gd` の `Ui` の書体・色・部品で描く。どれも static で、最初の引数に描く先（`_draw()` の中の `self`）を渡す。
+
+- 書体は Michroma（`fonts/`、SIL Open Font License。ライセンス文 `fonts/OFL.txt` は書き出した exe にも入る）。`Ui.text`（`bold` は見出しと数字、`slant` は傾けた字）、`Ui.digits`（等幅の数字。頭の 0 は暗い）。幅の広い字なので、本文は 10〜12、見出しは 20 以上を目安にする。
+- 傾きは 1 つだけ：ゲージ・枠・縞の端はどれも `Ui.LEAN`（縦 1 に対して横 0.5、「/」の向き）。`Ui.slab` / `slab_line` / `hatch`（流れる斜めの縞）。
+- 色は役割で決める：`ICE` 本文と主な線、`STEEL` 見出しと待機中、`CYAN` 使える・選択中、`GREEN` エネルギー、`GOLD` 満タン、`AMBER` / `RED` 危険、`INK` 下地（透明度をつけて使う）。
+- 戦場の上に引く線は `Ui.stroke`（暗い縁・光のにじみ・芯の 3 重）で描き、明るい背景でも沈まないようにする。`Ui.brackets`（角を落とした四隅の枠）、`Ui.chevron`（塗りの山形）も同じ。
 
 ## 閲覧モード（VIEWER）
 
