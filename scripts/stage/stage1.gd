@@ -12,7 +12,6 @@ func _init() -> void:
 	title = "STAGE 1"
 	subtitle = "ORBITAL FORTRESS"
 	boss = "star_cortex"
-	boss_warning = ["WARNING", "A HUGE ENERGY SOURCE IS APPROACHING"]
 	first_area = "debris"
 	title_area = "hull"
 	areas = {

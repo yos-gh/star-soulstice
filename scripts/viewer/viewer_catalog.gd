@@ -261,6 +261,10 @@ static func _fx(d: StageDef) -> Array:
 		["TELEGRAPH  MOVE", "warn_move", 2.0, "予兆：突進や大技の前（四隅の枠、残り秒数の札、狙う先まで満ちていく線）"],
 	]:
 		out.append({"name": e[0], "type": "fx", "fx": e[1], "every": e[2], "desc": e[3], "stage": d, "scroll": 0.0 if e[1] == "tiles" else Game.SCROLL})
+	for kind: String in Bosses.KINDS:
+		var mid: bool = Bosses.info(kind)["role"] == "mid"
+		out.append({"name": "%s  %s" % ["CAUTION" if mid else "WARNING", Bosses.title(kind)], "type": "fx", "fx": "alert", "kind": kind, "every": (BossAlert.MID_T if mid else 5.3) + 0.7, "stage": d,
+			"desc": "%sが来る前の警告" % ("中ボス" if mid else "ボス")})
 	return out
 
 

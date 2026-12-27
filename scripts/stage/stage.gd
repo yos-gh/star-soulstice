@@ -101,8 +101,7 @@ func tick(dt: float) -> void:
 			if warn_t <= 0.0:
 				phase = "warn2"
 				warn_t = def.boss_warn_time
-				game.show_msg(def.boss2_warning[0], def.boss2_warning[1], 4.5, true)
-				game.sfx.play("warning")
+				game.alert.open(def.boss2, def.boss_warn_time - 0.2)
 		"warn2":
 			warn_t -= dt
 			_surge(dt)
@@ -147,12 +146,10 @@ func _next_wave() -> void:
 	pending = (waves[wi]["spawns"] as Array).duplicate()
 	pending.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	if waves[wi].get("mid", false):
-		var who := "MID-BOSS"
 		for s: Array in pending:
 			if Bosses.has(s[1]):
-				who = Bosses.title(s[1])
+				game.alert.open(s[1], BossAlert.MID_T)
 				break
-		game.show_msg("CAUTION", who + " APPROACHING", 2.0, true)
 
 
 ## The stage boss is gone: on to the second boss if there is one (true),
@@ -182,8 +179,7 @@ func _begin_warn() -> void:
 	warn_t = def.boss_warn_time
 	game.terrain.turrets = false
 	_set_area(def.boss_area)
-	game.show_msg(def.boss_warning[0], def.boss_warning[1], 4.5, true)
-	game.sfx.play("warning")
+	game.alert.open(def.boss, def.boss_warn_time - 0.2)
 
 
 func _set_area(a: String) -> void:

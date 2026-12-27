@@ -54,6 +54,7 @@ const POWER_UP_SCORE := 1000  # power-up taken in Form I / II
 const POWER_SCORE := 5000  # power-up taken in Form III (chained)
 const STAR_SCORE := 1000  # hidden star (chained)
 const CHAIN_MAX := 8
+const PHASE_MSGS := false  # announce a boss changing form or attacks (see phase_msg)
 const PUSH_R := 0.75  # the ship's body, for being shoved by solid rocks
 
 var state := State.TITLE
@@ -105,6 +106,7 @@ var items: Items
 var fx: Fx
 var sfx: Sfx
 var hud: Hud
+var alert: BossAlert
 var stage: Stage
 var stage_def: StageDef
 var stage_no := 1
@@ -308,6 +310,9 @@ func _setup_world() -> void:
 	add_child(sfx)
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	alert = BossAlert.new()
+	alert.game = self
+	layer.add_child(alert)
 	hud = Hud.new()
 	hud.game = self
 	layer.add_child(hud)
@@ -482,7 +487,8 @@ func _start_stage(n: int, new_game: bool) -> void:
 		player.shield = keep[1]
 		player.energy = keep[2]
 	sfx.play("start")
-	show_msg(stage_def.title, stage_def.subtitle, 2.0)
+	if not alert.on:  # (--start=boss)
+		show_msg(stage_def.title, stage_def.subtitle, 2.0)
 	print("START at=%s" % start_at if n == 1 else "START stage=%d" % n)
 
 
@@ -502,6 +508,7 @@ func clear_field() -> void:
 	warnings.clear()
 	delayed.clear()
 	msg_t = 0.0
+	alert.stop()
 	scroll_hold = -1.0
 
 
@@ -520,6 +527,7 @@ func _game_over() -> void:
 	state = State.GAME_OVER
 	state_t = 0.0
 	hi_score = maxi(hi_score, score)
+	alert.stop()
 	show_msg("GAME OVER", "", 5.0)
 	print("GAME OVER score=%d t=%.1f wave=%d" % [score, stage_t, stage.wi + 1])
 
@@ -582,6 +590,13 @@ func show_msg(m: String, sub := "", t := 2.0, warning := false) -> void:
 	msg_sub = sub
 	msg_t = t
 	msg_warning = warning
+
+
+## A boss changing form or attack pattern used to announce it in red across
+## the screen. Off for now (yos): PHASE_MSGS brings the lines back.
+func phase_msg(m: String, t: float) -> void:
+	if PHASE_MSGS:
+		show_msg(m, "", t, true)
 
 
 func shake(a: float) -> void:
@@ -670,7 +685,10 @@ func _physics_process(_delta: float) -> void:
 					get_tree().quit()
 				_enter_title()
 	flash_a = maxf(0.0, flash_a - dt * 2.5)
-	msg_t = maxf(0.0, msg_t - dt)
+	alert.tick(dt)
+	if not alert.on:
+		# (a message that comes up under a boss's alert waits for its end)
+		msg_t = maxf(0.0, msg_t - dt)
 	_update_camera(dt)
 	_draw_all()
 	hud.queue_redraw()
