@@ -84,7 +84,7 @@ func _messages(sz: Vector2) -> void:
 		_banner(sz, a)
 
 
-## An ordinary message: a slanted band opens across the middle.
+## An ordinary message: a band opens across the middle.
 func _banner(sz: Vector2, a: float) -> void:
 	var g := game
 	if g.msg_t > msg_seen:
@@ -101,31 +101,24 @@ func _banner(sz: Vector2, a: float) -> void:
 	_band(sz.y * 0.4, clampf(msg_age / 0.28, 0.0, 1.0), a, g.msg, 34, c, g.msg_sub)
 
 
-## The band itself, its text's baseline at `y`: opened by `k`, faded by `a`.
+## The band itself, its text's baseline at `y`: opened by `k`, faded by `a`:
+## a shade that thins out to the sides between two level lines.
 func _band(y: float, k: float, a: float, s: String, size: int, c: Color, sub := "") -> void:
 	var cx := size_v().x * 0.5
 	var e := 1.0 - pow(1.0 - k, 3.0)
-	var w := maxf(Ui.text_w(s, size, true) + 150.0, Ui.text_w(sub, 12) + 110.0) * e
-	var r := Rect2(cx - w * 0.5 - 15.0, y - size * 1.05, w, size * 1.4)
-	Ui.slab(self, r, Color(Ui.INK, 0.6 * a))
-	# the rails, running past the band on opposite sides
-	var k0 := r.size.y * Ui.LEAN
-	for q: Array in [[Vector2(r.position.x + k0, r.position.y), 1.0], [r.end, -1.0]]:
-		var p: Vector2 = q[0]
-		var d: float = q[1]
-		draw_line(p - Vector2(d * 60.0 * e, 0), p + Vector2(d * w, 0), Color(c, 0.35 * a), 1.0)
-		draw_line(p, p + Vector2(d * w * 0.22, 0), Color(c, 0.9 * a), 3.0)
-	var ends := 34.0
-	if w > ends * 2.0:
-		Ui.hatch(self, Rect2(r.position, Vector2(ends, r.size.y)), Color(c, 0.4 * a), game.time * 24.0, 9.0, 3.5)
-		Ui.hatch(self, Rect2(r.end.x - ends, r.position.y, ends, r.size.y), Color(c, 0.4 * a), game.time * 24.0, 9.0, 3.5)
-	# a flash as it opens
-	if k < 1.0:
-		Ui.slab(self, r, Color(1, 1, 1, 0.5 * (1.0 - k) * a))
+	var w := maxf(Ui.text_w(s, size, true) + 220.0, Ui.text_w(sub, 12) + 160.0) * 0.5 * e
+	var y0 := y - size * 1.12
+	var y1 := y + size * 0.42 + (24.0 if sub != "" else 0.0)
+	var ink := Color(Ui.INK, 0.72 * a)
+	for d: float in [-1.0, 1.0]:
+		if w > 1.0:
+			Ui.fade(self, Rect2(cx if d > 0.0 else cx - w, y0, w, y1 - y0), ink if d > 0.0 else Color(ink, 0.0), Color(ink, 0.0) if d > 0.0 else ink, true)
+			Ui.rule(self, Vector2(cx, y0), w * d, Color(c, 0.8 * a))
+			Ui.rule(self, Vector2(cx, y1), w * d, Color(c, 0.8 * a))
 	var ta := a * smoothstep(0.35, 0.9, k)
-	Ui.text(self, Vector2(cx, y), s, size, Color(c, ta), HORIZONTAL_ALIGNMENT_CENTER, true, true)
+	Ui.text(self, Vector2(cx, y), s, size, Color(c.lerp(Color.WHITE, 1.0 - k), ta), HORIZONTAL_ALIGNMENT_CENTER, true)
 	if sub != "":
-		Ui.text(self, Vector2(cx - 10.0, r.end.y + 20.0), sub, 12, Color(Ui.ICE, ta), HORIZONTAL_ALIGNMENT_CENTER)
+		Ui.text(self, Vector2(cx, y + size * 0.42 + 12.0), sub, 12, Color(Ui.ICE, ta), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _results(sz: Vector2) -> void:
@@ -138,25 +131,26 @@ func _results(sz: Vector2) -> void:
 		["TIME", "%d:%04.1f" % [int(g.clear_t / 60.0), fmod(g.clear_t, 60.0)]],
 		["TIME BONUS", "%d" % g.bonus],
 	]
-	var w := sz.x * 0.52
-	# one slanted row after another slides in, each a step further left
+	var w := sz.x * 0.5
+	var x := sz.x * 0.25
+	var ink := Color(Ui.INK, 0.62 * clampf(t * 4.0, 0.0, 1.0))
+	Ui.fade(self, Rect2(0, y - 80.0, sz.x, 60), Color(ink, 0.0), ink)
+	draw_rect(Rect2(0, y - 20.0, sz.x, 160), ink)
+	Ui.fade(self, Rect2(0, y + 140.0, sz.x, 60), ink, Color(ink, 0.0))
+	# the rows come in one after the other, each on its line
 	for i in rows.size():
 		var k := clampf((t - i * 0.12) / 0.3, 0.0, 1.0)
 		var e := 1.0 - pow(1.0 - k, 3.0)
 		var row: Array = rows[i]
-		var r := Rect2(sz.x * 0.25 - i * 16.0 + 80.0 * (1.0 - e), y - 20.0 + i * 32.0, w, 28)
+		var by := y + i * 32.0
 		var last := i == rows.size() - 1
-		var c := Ui.GOLD if last else Ui.ICE
-		Ui.slab(self, r, Color(Ui.INK, 0.68 * e))
-		Ui.slab(self, Rect2(r.position, Vector2(5, r.size.y)), Color(Ui.GOLD if last else Ui.CYAN, e))
-		if last and g.bonus > 0 and t > 0.5:
-			Ui.hatch(self, r, Color(Ui.GOLD, 0.14), g.time * 60.0, 16.0, 7.0)
-		Ui.text(self, Vector2(r.position.x + 30.0, r.end.y - 9.0), row[0], 12, Color(Ui.GOLD if last else Ui.STEEL.lightened(0.25), e))
-		Ui.text(self, Vector2(r.end.x - 14.0, r.end.y - 8.0), row[1], 15, Color(c, e), HORIZONTAL_ALIGNMENT_RIGHT, true)
+		draw_rect(Rect2(x, by + 9.0, w * e, 1), Color(Ui.GOLD if last else Ui.STEEL, 0.6 if last else 0.4))
+		Ui.text(self, Vector2(x, by), row[0], 12, Color(Ui.GOLD if last else Ui.STEEL.lightened(0.25), e))
+		Ui.text(self, Vector2(x + w, by + 1.0), row[1], 15, Color(Ui.GOLD if last else Ui.ICE, e), HORIZONTAL_ALIGNMENT_RIGHT, true)
 	var fa := clampf(t * 2.0 - 1.0, 0.0, 1.0)
-	Ui.text(self, Vector2(sz.x * 0.5 - 10.0, y + 4 * 32.0 + 8.0), "TILES %d     KILLS %d     MISS %d" % [g.tiles_broken, g.kills, g.deaths], 11, Color(Ui.ICE, 0.8 * fa), HORIZONTAL_ALIGNMENT_CENTER)
+	Ui.text(self, Vector2(sz.x * 0.5, y + 4 * 32.0 + 6.0), "TILES %d     KILLS %d     MISS %d" % [g.tiles_broken, g.kills, g.deaths], 11, Color(Ui.ICE, 0.8 * fa), HORIZONTAL_ALIGNMENT_CENTER)
 	if g.state_t > 9.0:
-		Ui.text(self, Vector2(sz.x * 0.5 - 10.0, y + 178.0), "PRESS %s" % Controls.label("confirm"), 13, Color(Ui.CYAN, 0.55 + 0.45 * sin(g.time * 5.0)), HORIZONTAL_ALIGNMENT_CENTER, true)
+		Ui.text(self, Vector2(sz.x * 0.5, y + 184.0), "PRESS %s" % Controls.label("confirm"), 13, Color(Ui.CYAN, 0.55 + 0.45 * sin(g.time * 5.0)), HORIZONTAL_ALIGNMENT_CENTER, true)
 
 
 func _notice(sz: Vector2) -> void:

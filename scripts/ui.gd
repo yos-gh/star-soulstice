@@ -5,9 +5,11 @@ extends RefCounted
 ## slant. Everything is static and draws on the CanvasItem passed in, from
 ## inside its _draw().
 ##
-## The slant: every gauge, cell and panel end leans like "/" by LEAN (x per
-## y). Slabs are given as the Rect2 of their foot: the top edge sits
-## LEAN * height further right.
+## Structure is horizontal: blocks are held together by one level line
+## (rule()) and a soft shade (fade()), never by a frame around them.
+## The slant is kept for what builds up (the cells of a gauge) and for the
+## title: it leans like "/" by LEAN (x per y). Slabs are given as the Rect2
+## of their foot: the top edge sits LEAN * height further right.
 ##
 ## Lines that must read over the field (guides, markers) go through
 ## stroke(): a dark casing, a soft halo of their own colour, then the line.
@@ -104,6 +106,24 @@ static func hatch(ci: CanvasItem, r: Rect2, c: Color, phase := 0.0, gap := 10.0,
 		if b > a:
 			slab(ci, Rect2(r.position.x + a, r.position.y, b - a, r.size.y), c, lean)
 		x += gap
+
+
+## A level line from `p`, `w` long (negative: to the left), solid where it
+## starts and fading out toward its end.
+static func rule(ci: CanvasItem, p: Vector2, w: float, c: Color, thick := 1.0) -> void:
+	var m := p + Vector2(w * 0.55, 0)
+	var e := p + Vector2(w, 0)
+	var d := Vector2(0, thick)
+	var o := Color(c, 0.0)
+	ci.draw_polygon(PackedVector2Array([p, m, m + d, p + d]), PackedColorArray([c, c, c, c]))
+	ci.draw_polygon(PackedVector2Array([m, e, e + d, m + d]), PackedColorArray([c, o, o, c]))
+
+
+## A shade over a rectangle, from colour a to colour b: top to bottom, or
+## left to right.
+static func fade(ci: CanvasItem, r: Rect2, a: Color, b: Color, across := false) -> void:
+	var p := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	ci.draw_polygon(p, PackedColorArray([a, b, b, a] if across else [a, a, b, b]))
 
 
 ## A line over the field: dark casing, halo in its own colour, core.

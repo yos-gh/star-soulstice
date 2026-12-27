@@ -6,11 +6,13 @@ extends Control
 ## game.time (they freeze with the pause) and nothing touches the game's
 ## random numbers.
 ##
-## Each block is a panel of its own: the bottom ones fade while the ship
-## flies over them.
+## No frames: a soft shade along the top and bottom of the screen, and one
+## level line per block that its gauge stands on. Only the two gauges that
+## build up (energy, Concentration) are slanted. Each block is a node of its
+## own: the bottom ones fade while the ship flies over them.
 
-const TOP_H := 40.0
 const BOT_H := 50.0
+const FOOT := 9.0  # the bottom gauges stand this far above the edge
 const CELL_W := 21.0
 const CELL_STEP := 26.0
 const CONC_STEPS := 7  # x1 ... x8
@@ -20,6 +22,7 @@ const ICON_W := 31.0
 
 var game: Game
 var clock := 0.0  # game.time last seen
+var shade: Control
 var top: Control
 var energy: Control
 var conc: Control
@@ -58,6 +61,7 @@ func _ready() -> void:
 	for i in Player.MAX_HOMING:
 		cell_t.append(9.0)
 		spent_t.append(9.0)
+	shade = _panel(_draw_shade)
 	top = _panel(_draw_top)
 	energy = _panel(_draw_energy)
 	conc = _panel(_draw_conc)
@@ -111,7 +115,7 @@ func _make_icon() -> void:
 
 func _process(_delta: float) -> void:
 	var playing := game.state != Game.State.TITLE and game.state != Game.State.VIEWER
-	for c: Control in [top, energy, conc, spear]:
+	for c: Control in [shade, top, energy, conc, spear]:
 		c.visible = playing
 	boss.visible = game.state != Game.State.TITLE
 	var dt := clampf(game.time - clock, 0.0, 0.1)
@@ -119,7 +123,7 @@ func _process(_delta: float) -> void:
 	if playing:
 		_step(dt)
 	_step_boss(dt)
-	for c: Control in [top, energy, conc, spear, boss]:
+	for c: Control in [shade, top, energy, conc, spear, boss]:
 		if c.visible:
 			c.queue_redraw()
 
@@ -188,7 +192,7 @@ func _step(dt: float) -> void:
 	if p.alive:
 		at = game.camera.unproject_position(p.position)
 	var w := size.x
-	for a: Array in [[energy, 0.0, 292.0], [conc, w * 0.5 - 178.0, w * 0.5 + 196.0], [spear, w - 272.0, w]]:
+	for a: Array in [[energy, 0.0, 280.0], [conc, w * 0.5 - 164.0, w * 0.5 + 170.0], [spear, w - 256.0, w]]:
 		var over: bool = at.y > size.y - BOT_H - 34.0 and at.x > float(a[1]) - 30.0 and at.x < float(a[2]) + 30.0
 		var c: Control = a[0]
 		c.modulate.a = move_toward(c.modulate.a, 0.3 if over else 1.0, dt * 5.0)
@@ -238,28 +242,10 @@ func _step_boss(dt: float) -> void:
 
 # ------------------------------------------------------------ shared parts
 
-## A panel between x0 and x1 (at the foot), its free ends slanted; `up`
-## hangs it from the bottom of the screen. The rim runs along the field.
-func _plate(c: Control, x0: float, x1: float, y0: float, y1: float, up: bool, tint: Color) -> void:
-	var r := Rect2(x0, y0, x1 - x0, y1 - y0)
-	Ui.slab(c, r, Color(Ui.INK, 0.6))
-	var p := Ui.slab_pts(r)
-	var rim := Color(Ui.STEEL, 0.75)
-	var edge := PackedVector2Array([p[3], p[0], p[1], p[2]]) if up else PackedVector2Array([p[0], p[3], p[2], p[1]])
-	c.draw_polyline(edge, rim, 1.0, true)
-	# a short heavy piece of the rim in the gauge's colour
-	var a := p[0] if up else p[3]
-	if a.x < 0.0:
-		a.x = 0.0
-	c.draw_line(a, a + Vector2(46, 0), tint, 3.0)
-
-
-## A burst off a slab: its outline grows and fades (t = 0 to 1).
-func _burst(c: Control, r: Rect2, col: Color, t: float, by := 9.0) -> void:
-	if t < 0.0 or t >= 1.0:
-		return
-	var e := 1.0 - pow(1.0 - t, 3.0)
-	Ui.slab_line(c, r.grow(by * e), Color(col, 1.0 - t), 2.0)
+func _draw_shade() -> void:
+	var w := size.x
+	Ui.fade(shade, Rect2(0, 0, w, 58), Color(Ui.INK, 0.72), Color(Ui.INK, 0.0))
+	Ui.fade(shade, Rect2(0, size.y - 74.0, w, 74), Color(Ui.INK, 0.0), Color(Ui.INK, 0.8))
 
 
 # ------------------------------------------------------------ top
@@ -268,36 +254,30 @@ func _draw_top() -> void:
 	var c := top
 	var w := size.x
 	# score
-	_plate(c, -30.0, 184.0, 0.0, TOP_H, false, Ui.CYAN)
-	Ui.text(c, Vector2(14, 13), "SCORE", 9, Ui.STEEL)
+	Ui.text(c, Vector2(16, 15), "SCORE", 9, Ui.STEEL)
 	var glow := clampf(1.0 - score_t * 2.5, 0.0, 1.0)
-	Ui.digits(c, Vector2(12, 33), "%08d" % int(score_shown), 19, Ui.ICE.lerp(Ui.GOLD, glow))
-	# the best score; beaten, it lights up
+	var sc := Ui.ICE.lerp(Ui.GOLD, glow)
+	Ui.digits(c, Vector2(14, 36), "%08d" % int(score_shown), 19, sc)
+	# the best score; beaten, it turns gold
 	var best := game.score > 0 and game.score >= game.hi_score
-	var hi := Rect2(w * 0.5 - 96.0, 0, 180, 22)
-	_plate(c, hi.position.x, hi.end.x, 0.0, hi.end.y, false, Ui.GOLD if best else Ui.STEEL)
-	if best:
-		Ui.slab(c, Rect2(hi.position.x + fposmod(game.time * 90.0, 420.0), 0, 14, 22).intersection(hi), Color(Ui.GOLD, 0.35))
-	Ui.text(c, Vector2(hi.position.x + 18, 15), "HI", 10, Ui.GOLD if best else Ui.STEEL)
-	Ui.digits(c, Vector2(hi.position.x + 44, 16), "%08d" % maxi(game.hi_score, int(score_shown)), 13, Ui.GOLD if best else Color(1.0, 0.9, 0.7))
-	# stage and spare ships
-	var x0 := w - 262.0
-	_plate(c, x0, w + 30.0, 0.0, TOP_H, false, Ui.CYAN)
+	Ui.text(c, Vector2(w * 0.5 - 74.0, 15), "HI", 9, Ui.GOLD if best else Ui.STEEL)
+	Ui.digits(c, Vector2(w * 0.5 - 52.0, 16), "%08d" % maxi(game.hi_score, int(score_shown)), 12, Ui.GOLD if best else Color(1.0, 0.9, 0.7))
+	# stage and spare ships; the line under them is the way through the stage
+	var x1 := w - 16.0
+	var x0 := x1 - 224.0
 	if game.stage != null:
 		var st := game.stage
 		var fight := st.phase != "waves"
-		Ui.text(c, Vector2(x0 + 24, 16), "BOSS" if fight else "WAVE %d/%d" % [clampi(st.wi + 1, 0, st.wave_count()), st.wave_count()], 10, Ui.AMBER if fight else Ui.ICE)
-		Ui.text(c, Vector2(x0 + 20, 32), "%d:%04.1f" % [int(game.stage_t / 60.0), fmod(game.stage_t, 60.0)], 10, Ui.STEEL)
-		if not fight:
-			# how far through the waves
-			var bar := Rect2(x0 + 6, TOP_H + 4.0, 104, 3)
-			Ui.slab(c, bar, Color(Ui.INK, 0.6))
-			Ui.slab(c, Rect2(bar.position, Vector2(bar.size.x * float(st.wi) / maxf(st.wave_count(), 1), bar.size.y)), Ui.CYAN)
+		Ui.text(c, Vector2(x0, 15), "BOSS" if fight else "WAVE %d/%d" % [clampi(st.wi + 1, 0, st.wave_count()), st.wave_count()], 10, Ui.AMBER if fight else Ui.ICE)
+		Ui.text(c, Vector2(x0, 32), "%d:%04.1f" % [int(game.stage_t / 60.0), fmod(game.stage_t, 60.0)], 10, Ui.STEEL)
+		var f := 1.0 if fight else float(st.wi) / maxf(st.wave_count(), 1)
+		c.draw_rect(Rect2(x0, 41, x1 - x0, 1), Color(Ui.STEEL, 0.4))
+		c.draw_rect(Rect2(x0, 40.5, (x1 - x0) * f, 2), Ui.AMBER if fight else Ui.CYAN)
 	_draw_ships(c, w)
 
 
 func _draw_ships(c: Control, w: float) -> void:
-	var at := func(i: int) -> Vector2: return Vector2(w - 22.0 - i * 35.0, TOP_H * 0.5 - 1.0)
+	var at := func(i: int) -> Vector2: return Vector2(w - 32.0 - i * 35.0, 21.0)
 	var room := 3
 	for i in mini(ships, room):
 		var p: Vector2 = at.call(i)
@@ -305,7 +285,8 @@ func _draw_ships(c: Control, w: float) -> void:
 		if ship_up and i == ships - 1:
 			k = clampf(ship_t * 4.0, 0.0, 1.0)
 			p.x += 34.0 * pow(1.0 - k, 2.0)
-			_burst(c, Rect2(p - Vector2(17, 12), Vector2(24, 24)), Ui.GOLD, ship_t * 1.6, 12.0)
+			var g := clampf(1.0 - ship_t * 1.4, 0.0, 1.0)
+			c.draw_circle(p, 13.0 + 9.0 * (1.0 - g), Color(Ui.GOLD, 0.45 * g))
 		_icon(c, p, 1.0, k)
 	if ships > room:
 		Ui.text(c, at.call(room) + Vector2(12, 5), "+%d" % (ships - room), 10, Ui.ICE, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -325,37 +306,32 @@ func _icon(c: Control, p: Vector2, k: float, a: float) -> void:
 # ------------------------------------------------------------ bottom
 
 ## Energy: 8 cells climbing in height, one homing laser each. A cell that
-## fills flashes and throws off its outline; fired, it leaps out of the row;
-## with all of them full a light runs along the row.
+## fills flashes; fired, it leaps out of the row; with all of them full a
+## light runs along the row.
 func _draw_energy() -> void:
 	var c := energy
 	var y1 := size.y
+	var foot := y1 - FOOT
 	var full := full_cells == Player.MAX_HOMING
-	_plate(c, -30.0, 286.0, y1 - BOT_H, y1, true, Ui.GREEN)
-	Ui.text(c, Vector2(14, y1 - 34), "ENERGY", 10, Ui.GREEN)
-	var foot := y1 - 8.0
+	Ui.rule(c, Vector2(16, foot + 2.0), 262.0, Color(Ui.GREEN, 0.6))
+	Ui.text(c, Vector2(16, y1 - 35), "ENERGY", 10, Ui.GREEN)
 	for i in Player.MAX_HOMING:
 		var h := 11.0 + i * 1.7
-		var r := Rect2(12.0 + i * CELL_STEP, foot - h, CELL_W, h)
+		var r := Rect2(16.0 + i * CELL_STEP, foot - h, CELL_W, h)
 		var f := clampf((game.player.energy - i * Player.ENERGY_PER_HOMING) / Player.ENERGY_PER_HOMING, 0.0, 1.0)
-		Ui.slab(c, r, Color(0.02, 0.1, 0.07, 0.85))
+		Ui.slab(c, r, Color(0.25, 0.5, 0.4, 0.28))
 		if f >= 1.0:
 			var wave := 0.0
 			if full:
 				wave = pow(maxf(0.0, 1.0 - absf(fposmod(game.time * 9.0, 14.0) - i) * 0.55), 2.0)
 			Ui.slab(c, r, Ui.GREEN.lerp(Color.WHITE, wave * 0.8))
-			# the lit upper half (its foot is where the slant has got to)
-			var hh := h * 0.45
-			Ui.slab(c, Rect2(r.position.x + (h - hh) * Ui.LEAN, r.position.y, CELL_W, hh), Color(1, 1, 1, 0.22))
 		elif f > 0.0:
-			var fr := Rect2(r.position, Vector2(CELL_W * f, h))
-			Ui.slab(c, fr, Color(0.16, 0.5, 0.32))
-			Ui.slab(c, Rect2(fr.end.x - 2.0, r.position.y, 2.0, h), Color(0.7, 1.0, 0.8))
-		Ui.slab_line(c, r, Color(Ui.GREEN, 0.75 if f >= 1.0 else 0.3))
-		var t := cell_t[i] / 0.4
+			Ui.slab(c, Rect2(r.position, Vector2(CELL_W * f, h)), Color(0.2, 0.58, 0.38))
+		var t := cell_t[i] / 0.35
 		if t < 1.0:
+			var e := 1.0 - pow(1.0 - t, 3.0)
+			Ui.slab(c, r.grow(6.0 * e), Color(Ui.GREEN, 0.4 * (1.0 - t)))
 			Ui.slab(c, r, Color(1, 1, 1, 0.9 * (1.0 - t)))
-			_burst(c, r, Ui.GREEN, t, 7.0)
 		t = spent_t[i] / 0.45
 		if t >= 0.0 and t < 1.0:
 			var up := 46.0 * (1.0 - pow(1.0 - t, 2.0))
@@ -364,120 +340,110 @@ func _draw_energy() -> void:
 			Ui.slab(c, r, Color.WHITE)
 	# how many are ready
 	var pop := clampf(1.0 - cell_t[maxi(full_cells - 1, 0)] * 4.0, 0.0, 1.0)
-	Ui.text(c, Vector2(108, y1 - 34), "FULL" if full else "HOMING", 10, Ui.GOLD if full else Ui.STEEL)
-	Ui.text(c, Vector2(272, y1 - 12), "%d" % full_cells, 22 + int(pop * 6.0), (Ui.GOLD if full else Ui.ICE).lerp(Color.WHITE, pop), HORIZONTAL_ALIGNMENT_RIGHT, true, true)
+	if full:
+		Ui.text(c, Vector2(24.0 + Ui.text_w("ENERGY", 10), y1 - 35), "FULL", 10, Ui.GOLD)
+	Ui.text(c, Vector2(262, foot), "%d" % full_cells, 20 + int(pop * 6.0), (Ui.GOLD if full else Ui.ICE).lerp(Color.WHITE, pop), HORIZONTAL_ALIGNMENT_RIGHT, true)
 
 
 ## Concentration: a wedge of slivers, four to a multiplier, widening from
 ## cold to gold. What drains off lingers dimly behind it. At the top the
-## wedge bursts, stripes run through it and sparks come off its end.
+## wedge flashes, light climbs through it and sparks come off its end.
 func _draw_conc() -> void:
 	var c := conc
 	var y1 := size.y
-	var x0 := size.x * 0.5 - 178.0
+	var foot := y1 - FOOT
+	var x0 := size.x * 0.5 - 160.0
 	var f := conc_was
 	var col := Ui.CYAN.lerp(Ui.GOLD, smoothstep(0.3, 1.0, f))
-	_plate(c, x0, x0 + 348.0, y1 - BOT_H, y1, true, col)
-	var foot := y1 - 8.0
 	var n := CONC_STEPS * CONC_SUB
-	var x := x0 + 16.0
+	var pop := clampf(1.0 - max_t * 2.2, 0.0, 1.0)
+	Ui.rule(c, Vector2(x0, foot + 2.0), 320.0, Color(col.lerp(Color.WHITE, pop), 0.6 + 0.4 * pop), 1.0 + 2.0 * pop)
+	var x := x0
 	var last := Rect2()
 	for i in n:
 		if i > 0 and i % CONC_SUB == 0:
 			x += 3.0
 		var u := float(i) / (n - 1)
-		var h := lerpf(7.0, 25.0, u)
+		var h := lerpf(6.0, 24.0, u)
 		var r := Rect2(x, foot - h, 5.5, h)
 		var lit := clampf(f * n - i, 0.0, 1.0)
 		var sc := Ui.CYAN.lerp(Ui.GOLD, u)
-		Ui.slab(c, r, Color(sc.r * 0.14, sc.g * 0.14, sc.b * 0.16, 0.9))
+		Ui.slab(c, r, Color(sc.r * 0.5, sc.g * 0.5, sc.b * 0.55, 0.24))
 		var gh := clampf(conc_ghost * n - i, 0.0, 1.0)
 		if gh > lit:
 			Ui.slab(c, r, Color(1.0, 0.55, 0.3, 0.45 * gh))
 		if lit > 0.0:
 			var k := sc
 			if maxed:
-				# light bands climbing the wedge
-				k = Ui.GOLD.lerp(Color.WHITE, 0.75 * pow(0.5 + 0.5 * sin(i * 0.7 - game.time * 16.0), 3.0))
-			Ui.slab(c, r, Color(k, lit))
+				k = Ui.GOLD.lerp(Color.WHITE, 0.6 * pow(0.5 + 0.5 * sin(i * 0.7 - game.time * 16.0), 3.0))
+			Ui.slab(c, r, Color(k.lerp(Color.WHITE, pop), lit))
 		last = r
 		x += 7.5
-	var pop := clampf(1.0 - max_t * 2.2, 0.0, 1.0)
-	if pop > 0.0:
-		var box := Rect2(x0 + 14.0, foot - 25.0, x - x0 - 16.0, 25.0)
-		Ui.slab(c, box, Color(1, 1, 1, 0.6 * pop * pop))
-		_burst(c, box, Ui.GOLD, 1.0 - pop, 14.0)
 	if maxed:
-		for k in 7:
+		for k in 5:
 			# sparks: each on its own beat, off the wedge's tip
 			var t := fposmod(game.time * 1.7 + k * 0.381, 1.0)
 			var a := -0.35 - 1.5 * fposmod(k * 0.618, 1.0)
-			var p := Vector2(last.end.x + 12.0, last.position.y) + Vector2(cos(a), sin(a)) * (6.0 + 34.0 * t)
-			c.draw_line(p, p + Vector2(cos(a), sin(a)) * 7.0 * (1.0 - t), Color(Ui.GOLD, 1.0 - t), 2.0)
+			var p := Vector2(last.end.x + 12.0, last.position.y) + Vector2(cos(a), sin(a)) * (4.0 + 26.0 * t)
+			c.draw_line(p, p + Vector2(cos(a), sin(a)) * 6.0 * (1.0 - t), Color(Ui.GOLD, 1.0 - t), 2.0)
 	var name := "CONCENTRATION"
-	Ui.text(c, Vector2(x0 + 34, y1 - 34), name, 10, col)
+	Ui.text(c, Vector2(x0, y1 - 35), name, 10, col)
 	if maxed:
-		Ui.text(c, Vector2(x0 + 44 + Ui.text_w(name, 10), y1 - 34), "MAX", 10, Color(Color.WHITE, 0.6 + 0.4 * sin(game.time * 12.0)))
-	Ui.text(c, Vector2(x0 + 342, y1 - 12), "x%.1f" % game.player.shot_mul(), 20 + int(pop * 8.0), col.lerp(Color.WHITE, pop), HORIZONTAL_ALIGNMENT_RIGHT, true, true)
+		Ui.text(c, Vector2(x0 + 10 + Ui.text_w(name, 10), y1 - 35), "MAX", 10, Ui.GOLD.lerp(Color.WHITE, 0.5 + 0.5 * sin(game.time * 12.0)))
+	Ui.text(c, Vector2(x0 + 322, foot), "x%.1f" % game.player.shot_mul(), 18 + int(pop * 6.0), col.lerp(Color.WHITE, pop), HORIZONTAL_ALIGNMENT_RIGHT, true)
 
 
-## The Spear (stripes run through it while it charges; ready, it flashes and
-## chevrons stream along it), and the ship's form and shield.
+## The Spear: a level bar that charges; ready, it flashes and a light
+## passes along it. Beside it the ship's form (underlined) and shield.
 func _draw_spear() -> void:
 	var c := spear
 	var y1 := size.y
-	var x0 := size.x - 266.0
+	var foot := y1 - FOOT
+	var x1 := size.x - 16.0
 	var p := game.player
 	var on := p.spear_cd <= 0.0
-	_plate(c, x0, size.x + 40.0, y1 - BOT_H, y1, true, Ui.CYAN if on else Ui.STEEL)
-	Ui.text(c, Vector2(x0 + 34, y1 - 34), "SPEAR", 10, Ui.CYAN if on else Ui.STEEL)
-	var r := Rect2(x0 + 14.0, y1 - 26.0, 132, 18)
-	Ui.slab(c, r, Color(0.02, 0.07, 0.12, 0.9))
+	var r := Rect2(x1 - 236.0, foot - 8.0, 130, 8)
+	Ui.text(c, Vector2(r.position.x, y1 - 35), "SPEAR", 10, Ui.CYAN if on else Ui.STEEL)
+	Ui.text(c, Vector2(r.end.x, y1 - 35), "READY" if on else "%.1f" % p.spear_cd, 10, Ui.ICE if on else Ui.STEEL, HORIZONTAL_ALIGNMENT_RIGHT, on)
+	c.draw_rect(r, Color(0.3, 0.45, 0.55, 0.28))
 	if on:
-		var beat := 0.5 + 0.5 * sin(game.time * 5.0)
-		Ui.slab(c, r, Color(0.1, 0.5, 0.68).lerp(Color(0.16, 0.66, 0.85), beat))
-		for k in 5:
-			var u := fposmod(game.time * 0.9 + k * 0.2, 1.0)
-			Ui.chevron(c, Vector2(r.position.x + 16.0 + u * (r.size.x - 16.0), r.get_center().y), Vector2.RIGHT, 6.0, Color(1, 1, 1, 0.55 * sin(u * PI)))
-		Ui.text(c, Vector2(r.get_center().x + 5.0, r.end.y - 4.0), "READY", 11, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, true)
+		c.draw_rect(r, Ui.CYAN)
+		var u := fposmod(game.time * 0.6, 1.0) * 1.6 - 0.3
+		var gx := r.position.x + r.size.x * u
+		var a := clampf(gx - 18.0, r.position.x, r.end.x)
+		var b := clampf(gx + 18.0, r.position.x, r.end.x)
+		if b > a:
+			c.draw_rect(Rect2(a, r.position.y, b - a, r.size.y), Color(1, 1, 1, 0.45))
 	else:
 		var f := 1.0 - p.spear_cd / Player.SPEAR_CD
-		var fr := Rect2(r.position, Vector2(r.size.x * f, r.size.y))
-		Ui.slab(c, fr, Color(0.16, 0.32, 0.42))
-		Ui.hatch(c, fr, Color(Ui.CYAN, 0.35), game.time * 40.0, 12.0, 5.0)
-		Ui.slab(c, Rect2(fr.end.x - 3.0, r.position.y, 3.0, r.size.y), Color(0.85, 1.0, 1.0))
-		Ui.text(c, Vector2(r.end.x + 2.0, y1 - 34), "%.1f" % p.spear_cd, 10, Ui.STEEL, HORIZONTAL_ALIGNMENT_RIGHT)
-	Ui.slab_line(c, r, Color(Ui.CYAN if on else Ui.STEEL, 0.8))
+		c.draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), Color(0.24, 0.5, 0.64))
+		c.draw_rect(Rect2(r.position.x + r.size.x * f - 2.0, r.position.y, 2.0, r.size.y), Color(0.85, 1.0, 1.0))
 	if ready_t < 0.45:
 		var t := ready_t / 0.45
-		Ui.slab(c, r, Color(1, 1, 1, 0.9 * (1.0 - t)))
-		_burst(c, r, Ui.CYAN, t, 12.0)
+		c.draw_rect(r.grow(5.0 * t), Color(1, 1, 1, 0.85 * (1.0 - t)))
 	# form
-	var fx := x0 + 168.0
-	var blue := Color(0.45, 0.68, 1.0)
-	Ui.text(c, Vector2(fx + 18, y1 - 34), "SHIELD" if shield else "FORM", 10, blue if shield else Ui.STEEL)
+	var fx := r.end.x + 28.0
+	var blue := Color(0.5, 0.72, 1.0)
+	var lit := blue if shield else Ui.ICE
+	Ui.text(c, Vector2(fx, y1 - 35), "SHIELD" if shield else "FORM", 10, blue if shield else Ui.STEEL)
 	for i in 3:
-		var q := Rect2(fx + i * 28.0, y1 - 26.0, 24, 18)
 		var cur := i == form
-		Ui.slab(c, q, (blue if shield else Color(0.62, 0.8, 0.92)) if cur else Color(0.02, 0.07, 0.12, 0.9))
-		Ui.slab_line(c, q, Color(Ui.STEEL, 0.9 if cur else 0.45))
+		var cx := fx + 11.0 + i * 28.0
 		var roman: String = ["I", "II", "III"][i]
-		Ui.text(c, Vector2(q.get_center().x + 4.5, q.end.y - 5.0), roman, 10, Color.WHITE if cur else Color(Ui.STEEL, 0.7), HORIZONTAL_ALIGNMENT_CENTER, cur)
-		if cur and form_t < 0.5:
-			Ui.slab(c, q, Color(1, 1, 1, 1.0 - form_t * 2.0))
-			_burst(c, q, Ui.ICE, form_t * 2.0, 10.0)
-	var rail := Rect2(fx, y1 - 26.0, 80, 18)
-	if shield:
-		Ui.slab_line(c, rail.grow(2.5), Color(blue, 0.55 + 0.35 * sin(game.time * 4.0)), 1.5)
+		Ui.text(c, Vector2(cx, foot - 4.0), roman, 12, lit if cur else Color(Ui.STEEL, 0.55), HORIZONTAL_ALIGNMENT_CENTER, cur)
+		if cur:
+			var k := clampf(1.0 - form_t * 2.0, 0.0, 1.0)
+			c.draw_rect(Rect2(cx - 11.0 - 6.0 * k, foot, 22.0 + 12.0 * k, 2.0 + 2.0 * k), lit.lerp(Color.WHITE, k))
 	if shield_t < 0.6:
-		_burst(c, rail, blue if shield else Ui.RED, shield_t / 0.6, 14.0)
+		var t := shield_t / 0.6
+		c.draw_rect(Rect2(fx, foot - 20.0, 78, 22).grow(5.0 * t), Color(blue if shield else Ui.RED, 0.55 * (1.0 - t)))
 
 
 # ------------------------------------------------------------ boss
 
 ## The gauge of the last boss on the field that shows one (the stage boss
-## comes after the mid-boss): fills up as the fight starts; damage comes off
-## at once and leaves a ghost that runs after it.
+## comes after the mid-boss): a level bar that fills up as the fight starts;
+## damage comes off at once and leaves a ghost that runs after it.
 func _draw_boss() -> void:
 	var d := _boss_data()
 	if d.is_empty() or bars.is_empty():
@@ -487,8 +453,8 @@ func _draw_boss() -> void:
 	var left := ViewerPanel.W if game.state == Game.State.VIEWER and game.viewer.panel.visible else 0.0
 	var span := size.x - left
 	var x := left + span * float(gd["x"])
-	var h := float(gd["h"]) + 3.0
-	var y := 49.0
+	var h := float(gd["h"])
+	var y := 50.0
 	var n := bars.size()
 	var gap := 14.0
 	var w := (span * float(gd["w"]) - gap * (n - 1)) / n
@@ -496,25 +462,20 @@ func _draw_boss() -> void:
 	for i in n:
 		var b := bars[i]
 		var r := Rect2(x + i * (w + gap), y, w * opened, h)
-		Ui.slab(c, r.grow(3.0), Color(Ui.INK, 0.65))
+		c.draw_rect(r.grow(2.0), Color(Ui.INK, 0.6))
 		var s := float(b["shown"])
 		var col: Color = gd["color"]
 		if s < 0.25:
 			col = col.lerp(Ui.RED, 0.45 + 0.45 * sin(game.time * 9.0))
 		var g := float(b["ghost"])
 		if g > s:
-			Ui.slab(c, Rect2(r.position.x + r.size.x * s, y, r.size.x * (g - s), h), Color(1.0, 0.95, 0.85, 0.8))
+			c.draw_rect(Rect2(r.position.x + r.size.x * s, y, r.size.x * (g - s), h), Color(1.0, 0.95, 0.85, 0.8))
 		var fr := Rect2(r.position, Vector2(r.size.x * s, h))
-		Ui.slab(c, fr, col.lerp(Color.WHITE, 0.35 * float(b["hit"])))
-		var hh := h * 0.4
-		Ui.slab(c, Rect2(fr.position.x + (h - hh) * Ui.LEAN, y, fr.size.x, hh), Color(1, 1, 1, 0.25))
+		c.draw_rect(fr, col.lerp(Color.WHITE, 0.35 * float(b["hit"])))
 		# notches at the quarters
 		for q in [0.25, 0.5, 0.75]:
-			Ui.slab(c, Rect2(r.position.x + r.size.x * q - 1.0, y, 2.0, h), Color(Ui.INK, 0.75))
+			c.draw_rect(Rect2(r.position.x + r.size.x * q - 1.0, y, 2.0, h), Color(Ui.INK, 0.7))
 		# the edge being cut away
 		if s > 0.0 and float(b["hit"]) > 0.0:
-			Ui.slab(c, Rect2(fr.end.x - 2.0, y - 2.0, 3.0, h + 4.0), Color(1, 1, 1, b["hit"]))
-		Ui.slab_line(c, r.grow(3.0), Color(Ui.STEEL, 0.8))
-	var at := Vector2(x + 4.0, y + h + 17.0)
-	Ui.chevron(c, at + Vector2(6, -4), Vector2.RIGHT, 4.0, gd["color"])
-	Ui.text(c, at + Vector2(13, 0), gd["name"], 11, Color(gd["name_color"], opened), HORIZONTAL_ALIGNMENT_LEFT, true)
+			c.draw_rect(Rect2(fr.end.x - 2.0, y - 2.0, 3.0, h + 4.0), Color(1, 1, 1, b["hit"]))
+	Ui.text(c, Vector2(x, y + h + 17.0), gd["name"], 11, Color(gd["name_color"], opened), HORIZONTAL_ALIGNMENT_LEFT, true)
